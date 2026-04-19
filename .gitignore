@@ -1,0 +1,38 @@
+# ── Python ──────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# ── Secrets ─────────────────────────────────────
+.env
+service_account.json
+secrets/
+
+# ── Data ────────────────────────────────────────
+data/raw/
+data/processed/
+*.joblib
+*.pkl
+
+# ── IDE ─────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── OS ──────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Logs ────────────────────────────────────────
+logs/
+*.log
+
+# ── Jupyter ─────────────────────────────────────
+.ipynb_checkpoints/
+assesment/*

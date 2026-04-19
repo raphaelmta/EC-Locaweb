@@ -1,0 +1,256 @@
+"""
+Modelo de previsão de volume de incidentes.
+
+Ensemble: Prophet (sazonalidade) + LightGBM (features contextuais).
+"""
+
+import logging
+from pathlib import Path
+from typing import Optional
+
+import joblib
+import numpy as np
+import pandas as pd
+
+from ..config import MODEL_DATA_DIR
+
+logger = logging.getLogger(__name__)
+
+_MODEL_PATH_PROPHET = MODEL_DATA_DIR / "forecaster_prophet.joblib"
+_MODEL_PATH_LGBM = MODEL_DATA_DIR / "forecaster_lgbm.joblib"
+
+# Pesos do ensemble
+PROPHET_WEIGHT = 0.6
+LGBM_WEIGHT = 0.4
+
+
+class VolumeForecaster:
+    """Previsão de volume de incidentes D+1 e D+7.
+
+    Combina Prophet (captura sazonalidade diária/semanal/mensal)
+    com LightGBM (captura interações complexas de features).
+    """
+
+    def __init__(self):
+        self._prophet_model = None
+        self._lgbm_model = None
+        self._is_trained = False
+
+    def train(self, daily_series: pd.DataFrame, feature_df: Optional[pd.DataFrame] = None) -> dict:
+        """Treina os modelos de previsão.
+
+        Args:
+            daily_series: DataFrame com colunas ['ds', 'y'] para Prophet.
+            feature_df: DataFrame com features agregadas por dia para LightGBM.
+
+        Returns:
+            Dict com métricas de treinamento.
+        """
+        metrics = {}
+
+        # ── Prophet ─────────────────────────────────────────────────────
+        logger.info("Treinando Prophet com %d dias de dados...", len(daily_series))
+        try:
+            from prophet import Prophet
+
+            self._prophet_model = Prophet(
+                daily_seasonality=True,
+                weekly_seasonality=True,
+                yearly_seasonality=True,
+                changepoint_prior_scale=0.05,
+                seasonality_prior_scale=10.0,
+                interval_width=0.90,
+            )
+            # Adiciona sazonalidade mensal custom
+            self._prophet_model.add_seasonality(
+                name="monthly", period=30.5, fourier_order=5
+            )
+
+            self._prophet_model.fit(daily_series)
+            metrics["prophet"] = {"status": "treinado", "dias_treino": len(daily_series)}
+        except Exception as e:
+            logger.error("Erro ao treinar Prophet: %s", e)
+            metrics["prophet"] = {"status": "erro", "mensagem": str(e)}
+
+        # ── LightGBM ───────────────────────────────────────────────────
+        if feature_df is not None and len(feature_df) > 30:
+            logger.info("Treinando LightGBM com %d registros...", len(feature_df))
+            try:
+                import lightgbm as lgb
+
+                # Prepara features de séries temporais agregadas por dia
+                daily_features = self._build_lgbm_features(feature_df)
+
+                if len(daily_features) > 14:
+                    X = daily_features.drop(columns=["ds", "y"], errors="ignore")
+                    y = daily_features["y"]
+
+                    # Train/val split temporal (últimos 20% como validação)
+                    split_idx = int(len(X) * 0.8)
+                    X_train, X_val = X.iloc[:split_idx], X.iloc[split_idx:]
+                    y_train, y_val = y.iloc[:split_idx], y.iloc[split_idx:]
+
+                    train_set = lgb.Dataset(X_train, label=y_train)
+                    val_set = lgb.Dataset(X_val, label=y_val, reference=train_set)
+
+                    params = {
+                        "objective": "regression",
+                        "metric": "mae",
+                        "num_leaves": 31,
+                        "learning_rate": 0.05,
+                        "feature_fraction": 0.8,
+                        "bagging_fraction": 0.8,
+                        "bagging_freq": 5,
+                        "verbose": -1,
+                    }
+
+                    self._lgbm_model = lgb.train(
+                        params,
+                        train_set,
+                        valid_sets=[val_set],
+                        num_boost_round=200,
+                        callbacks=[lgb.early_stopping(20), lgb.log_evaluation(0)],
+                    )
+
+                    # Métricas
+                    val_pred = self._lgbm_model.predict(X_val)
+                    mae = float(np.mean(np.abs(y_val.values - val_pred)))
+                    metrics["lgbm"] = {
+                        "status": "treinado",
+                        "mae_validacao": round(mae, 2),
+                        "features": list(X.columns),
+                    }
+            except Exception as e:
+                logger.error("Erro ao treinar LightGBM: %s", e)
+                metrics["lgbm"] = {"status": "erro", "mensagem": str(e)}
+
+        self._is_trained = True
+        self._save()
+
+        logger.info("Forecaster treinado: %s", metrics)
+        return metrics
+
+    def predict(self, horizon: int = 7) -> dict:
+        """Gera previsão de volume de incidentes.
+
+        Args:
+            horizon: Número de dias a prever (1 = D+1, 7 = D+7).
+
+        Returns:
+            Dict com previsões, intervalos de confiança e fonte.
+        """
+        self._load()
+
+        if not self._is_trained or self._prophet_model is None:
+            return {"erro": "Modelo não treinado. Use a tool 'load_dataset' primeiro."}
+
+        # ── Prophet prediction ──────────────────────────────────────────
+        future = self._prophet_model.make_future_dataframe(periods=horizon)
+        forecast = self._prophet_model.predict(future)
+        prophet_pred = forecast.tail(horizon)[["ds", "yhat", "yhat_lower", "yhat_upper"]]
+
+        result = {
+            "horizonte_dias": horizon,
+            "previsoes": [],
+            "modelo": "Prophet" + (" + LightGBM (ensemble)" if self._lgbm_model else ""),
+        }
+
+        for _, row in prophet_pred.iterrows():
+            day_pred = {
+                "data": row["ds"].strftime("%Y-%m-%d"),
+                "dia_semana": row["ds"].strftime("%A"),
+                "previsao_volume": max(0, round(row["yhat"])),
+                "intervalo_inferior": max(0, round(row["yhat_lower"])),
+                "intervalo_superior": max(0, round(row["yhat_upper"])),
+            }
+
+            # Se LightGBM disponível, faz ensemble
+            if self._lgbm_model is not None:
+                try:
+                    lgbm_features = self._build_future_features(row["ds"])
+                    lgbm_pred = self._lgbm_model.predict([lgbm_features])[0]
+                    ensemble = (
+                        PROPHET_WEIGHT * row["yhat"] + LGBM_WEIGHT * lgbm_pred
+                    )
+                    day_pred["previsao_volume"] = max(0, round(ensemble))
+                    day_pred["prophet_puro"] = max(0, round(row["yhat"]))
+                    day_pred["lgbm_puro"] = max(0, round(lgbm_pred))
+                except Exception:
+                    pass  # fallback para Prophet puro
+
+            result["previsoes"].append(day_pred)
+
+        return result
+
+    def _build_lgbm_features(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Agrega features por dia para o LightGBM."""
+        if "data_abertura" not in df.columns and "aberto" in df.columns:
+            df["data_abertura"] = df["aberto"].dt.date
+
+        daily = df.groupby("data_abertura").agg(
+            y=("numero", "count") if "numero" in df.columns else ("data_abertura", "count"),
+            avg_priority=("prioridade_num", "mean"),
+            pct_monitoring=(
+                "is_monitoramento", "mean"
+            ) if "is_monitoramento" in df.columns else ("prioridade_num", "count"),
+            n_categories=(
+                "categoria_encoded", "nunique"
+            ) if "categoria_encoded" in df.columns else ("prioridade_num", "count"),
+        ).reset_index()
+
+        daily.columns = ["ds", "y", "avg_priority", "pct_monitoring", "n_categories"]
+        daily["ds"] = pd.to_datetime(daily["ds"])
+        daily = daily.sort_values("ds")
+
+        # Features temporais
+        daily["day_of_week"] = daily["ds"].dt.dayofweek
+        daily["month"] = daily["ds"].dt.month
+        daily["is_weekend"] = (daily["day_of_week"] >= 5).astype(int)
+
+        # Lags
+        daily["lag_1"] = daily["y"].shift(1).fillna(0)
+        daily["lag_7"] = daily["y"].shift(7).fillna(0)
+        daily["rolling_7"] = daily["y"].rolling(7, min_periods=1).mean()
+        daily["rolling_30"] = daily["y"].rolling(30, min_periods=1).mean()
+
+        return daily.dropna()
+
+    def _build_future_features(self, date: pd.Timestamp) -> list:
+        """Constrói features para uma data futura (para LightGBM)."""
+        return [
+            0,      # avg_priority placeholder
+            0,      # pct_monitoring placeholder
+            0,      # n_categories placeholder
+            date.dayofweek,
+            date.month,
+            int(date.dayofweek >= 5),
+            0, 0, 0, 0,  # lags e rolling (zero para futuro)
+        ]
+
+    def _save(self):
+        """Persiste modelos em disco."""
+        if self._prophet_model:
+            joblib.dump(self._prophet_model, _MODEL_PATH_PROPHET)
+        if self._lgbm_model:
+            joblib.dump(self._lgbm_model, _MODEL_PATH_LGBM)
+
+    def _load(self):
+        """Carrega modelos do disco."""
+        if not self._is_trained:
+            if _MODEL_PATH_PROPHET.exists():
+                self._prophet_model = joblib.load(_MODEL_PATH_PROPHET)
+                self._is_trained = True
+            if _MODEL_PATH_LGBM.exists():
+                self._lgbm_model = joblib.load(_MODEL_PATH_LGBM)
+
+
+# Singleton
+_INSTANCE: Optional[VolumeForecaster] = None
+
+
+def get_forecaster() -> VolumeForecaster:
+    """Retorna a instância singleton do forecaster."""
+    global _INSTANCE
+    if _INSTANCE is None:
+        _INSTANCE = VolumeForecaster()
+    return _INSTANCE

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AIOps Locaweb — Dashboard inteligente com agente conversacional para análise preditiva de incidentes operacionais">
+    <title>AIOps Locaweb — Dashboard Preditivo</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+</head>
+<body>
+    <div class="app-container">
+
+        <!-- ═══ Header ═══════════════════════════════════════════════ -->
+        <header class="header" id="header">
+            <div class="header-brand">
+                <button class="mobile-toggle" id="mobileToggle" aria-label="Abrir Chat">☰</button>
+                <div class="header-logo">🧠</div>
+                <div>
+                    <div class="header-title">AIOps Locaweb</div>
+                    <div class="header-subtitle">Inteligência Preditiva para Operações de TI</div>
+                </div>
+            </div>
+            <div class="header-status">
+                <div class="status-indicator">
+                    <div class="status-dot" id="statusDot"></div>
+                    <span id="statusText">Aguardando dados...</span>
+                </div>
+                <div class="status-indicator" style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;">
+                    <span id="modelInfo">gemini-3.1-flash-lite</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- ═══ Sidebar (Chat) ═══════════════════════════════════════ -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h2>💬 AIOps Analyst</h2>
+            </div>
+
+            <div class="chat-messages" id="chatMessages">
+                <div class="chat-message system">
+                    Bem-vindo ao AIOps Locaweb! Envie uma mensagem ou use os comandos rápidos abaixo.
+                </div>
+            </div>
+
+            <div class="quick-actions" id="quickActions">
+                <button class="quick-action-btn" data-msg="Carregue os dados e me dê um resumo geral">📊 Carregar Dados</button>
+                <button class="quick-action-btn" data-msg="Qual a previsão de volume para os próximos 7 dias?">🔮 Previsão D+7</button>
+                <button class="quick-action-btn" data-msg="Calcule os KPIs e me diga se estamos na meta">📈 KPIs</button>
+                <button class="quick-action-btn" data-msg="Detecte anomalias nos últimos 30 dias">🔍 Anomalias</button>
+                <button class="quick-action-btn" data-msg="Qual o risco de OLA para incidentes P2 agora?">⚠️ Risco OLA</button>
+                <button class="quick-action-btn" data-msg="Segmente os incidentes em clusters e explique cada grupo">📊 Clusters</button>
+            </div>
+
+            <div class="chat-input-area">
+                <div class="chat-input-wrapper">
+                    <textarea
+                        class="chat-input"
+                        id="chatInput"
+                        placeholder="Pergunte sobre incidentes, previsões, KPIs..."
+                        rows="1"
+                    ></textarea>
+                    <button class="chat-send-btn" id="sendBtn" aria-label="Enviar">
+                        ▶
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ═══ Main Content ═════════════════════════════════════════ -->
+        <main class="main-content" id="mainContent">
+
+            <!-- Welcome Screen -->
+            <div class="welcome-screen" id="welcomeScreen">
+                <h1 class="welcome-title">AIOps Intelligence</h1>
+                <p class="welcome-subtitle">
+                    Agente conversacional com 4 modelos preditivos para análise
+                    de incidentes operacionais. Carregue os dados e explore insights
+                    com linguagem natural.
+                </p>
+
+                <div class="feature-cards">
+                    <div class="feature-card" data-msg="Preveja o volume de incidentes para os próximos 7 dias">
+                        <div class="feature-card-icon">🔮</div>
+                        <div class="feature-card-title">Previsão de Volume</div>
+                        <div class="feature-card-desc">Prophet + LightGBM prevêem incidentes D+1 e D+7 com intervalo de confiança</div>
+                    </div>
+                    <div class="feature-card" data-msg="Analise o risco de violação de OLA para incidentes críticos">
+                        <div class="feature-card-icon">⚠️</div>
+                        <div class="feature-card-title">Risco de OLA</div>
+                        <div class="feature-card-desc">LightGBM classifica o risco de violação com explicabilidade SHAP</div>
+                    </div>
+                    <div class="feature-card" data-msg="Detecte anomalias operacionais nos últimos 90 dias">
+                        <div class="feature-card-icon">🔍</div>
+                        <div class="feature-card-title">Detecção de Anomalias</div>
+                        <div class="feature-card-desc">Isolation Forest identifica picos, vales e padrões atípicos</div>
+                    </div>
+                    <div class="feature-card" data-msg="Segmente os incidentes em grupos comportamentais">
+                        <div class="feature-card-icon">📊</div>
+                        <div class="feature-card-title">Segmentação</div>
+                        <div class="feature-card-desc">K-Means + PCA agrupa incidentes similares com nomes descritivos</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard (hidden initially, shown after data load) -->
+            <div id="dashboard" style="display: none;">
+
+                <!-- Metric Cards Row -->
+                <div class="dashboard-grid" id="metricsGrid">
+                    <div class="metric-card purple" id="cardTotal">
+                        <div class="metric-icon">📋</div>
+                        <div class="metric-label">Total de Incidentes</div>
+                        <div class="metric-value" id="metricTotal">—</div>
+                        <div class="metric-change neutral" id="metricTotalChange">Carregue os dados</div>
+                    </div>
+                    <div class="metric-card green" id="cardKPI">
+                        <div class="metric-icon">🎯</div>
+                        <div class="metric-label">Atingimento KPI</div>
+                        <div class="metric-value" id="metricKPI">—</div>
+                        <div class="metric-change neutral" id="metricKPIChange">—</div>
+                    </div>
+                    <div class="metric-card orange" id="cardOLA">
+                        <div class="metric-icon">⏱️</div>
+                        <div class="metric-label">OLAs Violados</div>
+                        <div class="metric-value" id="metricOLA">—</div>
+                        <div class="metric-change neutral" id="metricOLAChange">—</div>
+                    </div>
+                    <div class="metric-card red" id="cardAnomalies">
+                        <div class="metric-icon">🔍</div>
+                        <div class="metric-label">Anomalias (30d)</div>
+                        <div class="metric-value" id="metricAnomalies">—</div>
+                        <div class="metric-change neutral" id="metricAnomaliesChange">—</div>
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div class="dashboard-grid">
+                    <div class="chart-panel section-full" id="forecastPanel">
+                        <div class="chart-panel-header">
+                            <div class="chart-panel-title">📈 Previsão de Volume (D+7)</div>
+                            <div class="chart-panel-badge">Prophet + LightGBM</div>
+                        </div>
+                        <div class="chart-container" id="forecastChart">
+                            <span class="loading-spinner"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="chart-panel" id="kpiPanel">
+                        <div class="chart-panel-header">
+                            <div class="chart-panel-title">🎯 KPIs por Prioridade</div>
+                            <div class="chart-panel-badge">SLA/OLA</div>
+                        </div>
+                        <div class="chart-container" id="kpiChart">
+                            <span class="loading-spinner"></span>
+                        </div>
+                    </div>
+                    <div class="chart-panel" id="anomalyPanel">
+                        <div class="chart-panel-header">
+                            <div class="chart-panel-title">🔍 Anomalias Detectadas</div>
+                            <div class="chart-panel-badge">Isolation Forest</div>
+                        </div>
+                        <div class="chart-container" id="anomalyChart">
+                            <span class="loading-spinner"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="chart-panel section-full" id="clusterPanel">
+                        <div class="chart-panel-header">
+                            <div class="chart-panel-title">📊 Segmentação de Incidentes</div>
+                            <div class="chart-panel-badge">K-Means + PCA</div>
+                        </div>
+                        <div class="chart-container" id="clusterChart">
+                            <span class="loading-spinner"></span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

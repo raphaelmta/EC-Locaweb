@@ -1,0 +1,34 @@
+# ── Core Agent ──────────────────────────────────
+google-adk>=1.0.0
+google-cloud-aiplatform>=1.60.0
+google-genai>=1.0.0
+
+# ── LLM / Gemini ────────────────────────────────
+# gemini-3.1-flash-lite via Vertex AI (google-adk handles this)
+
+# ── Data Pipeline ───────────────────────────────
+pandas>=2.2.0
+openpyxl>=3.1.0
+numpy>=1.26.0
+
+# ── Predictive Models ───────────────────────────
+prophet>=1.1.5
+lightgbm>=4.3.0
+scikit-learn>=1.4.0
+shap>=0.44.0
+joblib>=1.3.0
+
+# ── Visualization ───────────────────────────────
+matplotlib>=3.8.0
+seaborn>=0.13.0
+
+# ── Web UI (FastAPI) ────────────────────────────
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+
+# ── Connectors (optional) ──────────────────────
+oracledb>=2.1.0              # Oracle thin mode (no client needed)
+google-cloud-bigquery>=3.17.0 # BigQuery connector
+
+# ── Utilities ───────────────────────────────────
+python-dotenv>=1.0.0
