@@ -7,9 +7,12 @@ google-genai>=1.0.0
 # gemini-3.1-flash-lite via Vertex AI (google-adk handles this)
 
 # ── Data Pipeline ───────────────────────────────
-pandas>=2.2.0
+# pandas 3.x traz mudanças incompatíveis (dtype de string, Copy-on-Write)
+# que o pipeline ainda não acomoda; mantido na linha 2.x.
+pandas>=2.2,<3.0
+numpy>=1.26,<2.3
 openpyxl>=3.1.0
-numpy>=1.26.0
+pyarrow>=15.0.0              # leitura do dataset em Parquet
 
 # ── Predictive Models ───────────────────────────
 prophet>=1.1.5

@@ -15,14 +15,14 @@ import sys
 def run_web(args):
     """Inicia a Web UI custom com FastAPI + Uvicorn."""
     import uvicorn
-    from aiops_agent.config import WEB_HOST, WEB_PORT
+    from aiops_agent.config import MODEL_LLM, WEB_HOST, WEB_PORT
 
     host = args.host or WEB_HOST
     port = args.port or WEB_PORT
 
     print(f"\n🧠 AIOps Locaweb Dashboard")
     print(f"   ↳ http://{host}:{port}")
-    print(f"   ↳ Modelo: gemini-3.1-flash-lite")
+    print(f"   ↳ Modelo: {MODEL_LLM}")
     print(f"   ↳ Ctrl+C para parar\n")
 
     uvicorn.run(
@@ -57,6 +57,7 @@ def run_chat(args):
         from google.genai.types import Content, Part
 
         from aiops_agent.agent import root_agent
+        from aiops_agent.config import MODEL_LLM
         from aiops_agent.utils.logger import setup_logging
 
         setup_logging("INFO")
@@ -74,7 +75,7 @@ def run_chat(args):
         )
 
         print("\n🧠 AIOps Locaweb — Chat Terminal")
-        print("   ↳ Modelo: gemini-3.1-flash-lite")
+        print(f"   ↳ Modelo: {MODEL_LLM}")
         print("   ↳ Digite 'sair' para encerrar\n")
 
         while True:

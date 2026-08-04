@@ -7,6 +7,7 @@ import logging
 from ..data.pipeline import get_cached_data
 from ..data.feature_engineering import build_features
 from ..models.anomaly_detector import get_anomaly_detector
+from ..utils.serialization import error_json, to_json
 
 logger = logging.getLogger(__name__)
 
@@ -29,13 +30,13 @@ def detect_anomalies(period: str = "30d", threshold: float = -0.3) -> str:
     """
     df = get_cached_data()
     if df is None:
-        return "Dados não carregados. Use 'load_dataset' primeiro."
+        return error_json("Dados não carregados. Use a tool 'load_dataset' primeiro.")
 
     df_feat = build_features(df)
     detector = get_anomaly_detector()
 
     result = detector.detect(df_feat, period=period, threshold=threshold)
-    return str(result)
+    return to_json(result)
 
 
 def anomaly_report() -> str:
@@ -51,7 +52,7 @@ def anomaly_report() -> str:
     """
     df = get_cached_data()
     if df is None:
-        return "Dados não carregados. Use 'load_dataset' primeiro."
+        return error_json("Dados não carregados. Use a tool 'load_dataset' primeiro.")
 
     df_feat = build_features(df)
     detector = get_anomaly_detector()
@@ -60,7 +61,7 @@ def anomaly_report() -> str:
     full = detector.detect(df_feat, period=None)
 
     if "anomalias" not in full or len(full["anomalias"]) == 0:
-        return str({"mensagem": "Nenhuma anomalia detectada no período."})
+        return to_json({"mensagem": "Nenhuma anomalia detectada no período."})
 
     anomalies = full["anomalias"]
 
@@ -107,7 +108,7 @@ def anomaly_report() -> str:
         "recomendacoes": _generate_recommendations(by_type),
     }
 
-    return str(report)
+    return to_json(report)
 
 
 def _generate_recommendations(by_type: dict) -> list[str]:

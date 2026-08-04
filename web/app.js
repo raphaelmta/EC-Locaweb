@@ -88,15 +88,9 @@
 
       if (data.response) {
         addMessage(data.response);
-
-        // Check if data was loaded (update dashboard)
-        if (
-          text.toLowerCase().includes("carregue") ||
-          text.toLowerCase().includes("carregar") ||
-          text.toLowerCase().includes("load")
-        ) {
-          onDataLoaded();
-        }
+        // O agente pode ter treinado os modelos durante a conversa; quem
+        // decide se o dashboard aparece é o /api/status, não o texto digitado.
+        refreshStatus();
       }
     } catch (error) {
       removeTypingIndicator();
@@ -108,48 +102,153 @@
     }
   }
 
-  function onDataLoaded() {
+  // ── Status / carregamento ────────────────────────────────────────────
+
+  async function refreshStatus() {
+    try {
+      const res = await fetch("/api/status");
+      const s = await res.json();
+
+      const modelInfo = $("#modelInfo");
+      if (modelInfo && s.modelo_llm) modelInfo.textContent = s.modelo_llm;
+
+      statusDot.classList.toggle("offline", s.status === "error");
+      statusText.textContent = {
+        idle: "Dados prontos — modelos não treinados",
+        loading: "Carregando dados...",
+        training: "Treinando modelos...",
+        ready: "Modelos treinados ✓",
+        error: "Erro: " + (s.erro || "desconhecido"),
+      }[s.status] || s.status;
+
+      if (s.status === "ready" && !state.dataLoaded) {
+        showDashboard();
+      }
+      // Enquanto treina, volta a consultar até concluir.
+      if (s.status === "training") {
+        setTimeout(refreshStatus, 2000);
+      }
+      return s;
+    } catch (e) {
+      statusDot.classList.add("offline");
+      statusText.textContent = "Desconectado";
+      return null;
+    }
+  }
+
+  async function startTraining() {
+    addMessage("⏳ Carregando o dataset e treinando os 4 modelos preditivos...");
+    try {
+      await fetch("/api/train", { method: "POST" });
+      refreshStatus();
+    } catch (e) {
+      addMessage(`⚠️ Não foi possível iniciar o treino: ${e.message}`);
+    }
+  }
+
+  function showDashboard() {
     state.dataLoaded = true;
     welcomeScreen.style.display = "none";
     dashboard.style.display = "block";
-    statusDot.classList.remove("offline");
-    statusText.textContent = "Modelos treinados ✓";
-
-    // Fetch dashboard data
     fetchDashboardData();
   }
 
-  async function fetchDashboardData() {
-    try {
-      // Fetch summary
-      const summaryRes = await fetch("/api/data/summary");
-      const summaryData = await summaryRes.json();
+  // ── Dashboard ────────────────────────────────────────────────────────
 
-      if (summaryData && !summaryData.error) {
-        updateMetrics(summaryData);
-      }
-    } catch (e) {
-      console.warn("Dashboard data fetch failed:", e);
-    }
+  async function fetchJSON(url) {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data && data.status === "erro") throw new Error(data.mensagem);
+    return data;
   }
 
-  function updateMetrics(data) {
-    const total = data.total_registros || 0;
-    animateCounter("metricTotal", total);
+  async function fetchDashboardData() {
+    // Cada bloco falha de forma isolada: um endpoint quebrado não pode
+    // derrubar o dashboard inteiro.
+    fetchJSON("/api/data/summary").then(updateSummaryCards).catch(warn("summary"));
+    fetchJSON("/api/kpi").then(updateKpiCard).catch(warn("kpi"));
+    fetchJSON("/api/anomalies/30d").then(updateAnomalyCard).catch(warn("anomalies"));
+
+    loadChart("forecast", "forecastChart");
+    loadChart("kpi", "kpiChart");
+    loadChart("anomalies", "anomalyChart");
+    loadChart("clusters", "clusterChart");
+  }
+
+  const warn = (nome) => (e) => console.warn(`Falha ao carregar ${nome}:`, e.message);
+
+  function setChange(id, texto, classe = "neutral") {
+    const el = $("#" + id);
+    if (!el) return;
+    el.textContent = texto;
+    el.className = `metric-change ${classe}`;
+  }
+
+  function updateSummaryCards(data) {
+    animateCounter("metricTotal", data.total_registros || 0);
+
+    if (data.periodo) {
+      const fmt = (d) => new Date(d).toLocaleDateString("pt-BR");
+      setChange("metricTotalChange", `${fmt(data.periodo.inicio)} → ${fmt(data.periodo.fim)}`);
+    }
 
     if (data.kpi) {
       const violados = data.kpi.violados || 0;
-      const pctViol = data.kpi.pct_violacao || 0;
+      const pct = data.kpi.pct_violacao || 0;
       animateCounter("metricOLA", violados);
-      $("#metricOLAChange").textContent = `${pctViol.toFixed(1)}% taxa de violação`;
-      $("#metricOLAChange").className = `metric-change ${pctViol > 10 ? "negative" : "positive"}`;
+      setChange("metricOLAChange", `${pct.toFixed(1)}% de violação`, pct > 10 ? "negative" : "positive");
     }
+  }
 
-    if (data.periodo) {
-      const inicio = new Date(data.periodo.inicio).toLocaleDateString("pt-BR");
-      const fim = new Date(data.periodo.fim).toLocaleDateString("pt-BR");
-      $("#metricTotalChange").textContent = `${inicio} → ${fim}`;
-      $("#metricTotalChange").className = "metric-change neutral";
+  function updateKpiCard(data) {
+    const kpis = data.kpis || {};
+    const nomes = Object.keys(kpis);
+    if (!nomes.length) return;
+
+    // Média do atingimento de volume entre as prioridades acompanhadas.
+    const valores = nomes.map((n) => parseInt(kpis[n].kpi_volume.atingimento, 10) || 0);
+    const media = Math.round(valores.reduce((a, b) => a + b, 0) / valores.length);
+
+    const el = $("#metricKPI");
+    if (el) el.textContent = `${media}%`;
+
+    const classe = media >= 100 ? "positive" : media >= 75 ? "neutral" : "negative";
+    setChange("metricKPIChange", `Volume — ${nomes.join(" e ")}`, classe);
+  }
+
+  function updateAnomalyCard(data) {
+    animateCounter("metricAnomalies", data.anomalias_encontradas || 0);
+    const dias = data.total_dias_analisados || 0;
+    const media = data.media_normal || 0;
+    setChange(
+      "metricAnomaliesChange",
+      `${dias} dias analisados · média ${Math.round(media)}/dia`,
+      (data.anomalias_encontradas || 0) > 0 ? "negative" : "positive"
+    );
+  }
+
+  async function loadChart(nome, containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    try {
+      const res = await fetch(`/api/charts/${nome}`);
+      const data = await res.json();
+
+      if (!data.imagem) throw new Error(data.mensagem || "gráfico indisponível");
+
+      const img = document.createElement("img");
+      img.src = data.imagem;
+      img.alt = `Gráfico: ${nome}`;
+
+      container.replaceChildren(img);
+    } catch (e) {
+      container.replaceChildren(
+        Object.assign(document.createElement("div"), {
+          className: "chart-empty",
+          textContent: `⚠️ ${e.message}`,
+        })
+      );
     }
   }
 
@@ -271,24 +370,15 @@
     }
   });
 
-  // ── Health Check ─────────────────────────────────────────────────────
-  async function checkHealth() {
-    try {
-      const res = await fetch("/api/health");
-      const data = await res.json();
-      if (data.status === "ok") {
-        statusDot.classList.remove("offline");
-        statusText.textContent = "Conectado";
-      }
-    } catch {
-      statusDot.classList.add("offline");
-      statusText.textContent = "Desconectado";
-    }
-  }
+  // Botão de treino (se presente no HTML)
+  const trainBtn = $("#trainBtn");
+  if (trainBtn) trainBtn.addEventListener("click", startTraining);
 
-  // Check health on load and periodically
-  checkHealth();
-  setInterval(checkHealth, 30000);
+  // ── Bootstrap ────────────────────────────────────────────────────────
+  // O /api/status já cobre o health check: responde se o servidor está de pé
+  // e, de quebra, em que ponto está a carga dos dados e o treino.
+  refreshStatus();
+  setInterval(refreshStatus, 30000);
 
   // Focus chat input
   chatInput.focus();

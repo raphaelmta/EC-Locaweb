@@ -7,6 +7,7 @@ import logging
 from ..data.pipeline import get_cached_data
 from ..data.feature_engineering import build_features
 from ..models.clusterer import get_clusterer
+from ..utils.serialization import error_json, to_json
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ def segment_incidents(n_clusters: int = 0) -> str:
     """
     df = get_cached_data()
     if df is None:
-        return "Dados não carregados. Use 'load_dataset' primeiro."
+        return error_json("Dados não carregados. Use a tool 'load_dataset' primeiro.")
 
     df_feat = build_features(df)
     clusterer = get_clusterer()
@@ -36,7 +37,7 @@ def segment_incidents(n_clusters: int = 0) -> str:
     n = n_clusters if n_clusters > 0 else None
     result = clusterer.train(df_feat, n_clusters=n)
 
-    return str(result)
+    return to_json(result)
 
 
 def cluster_profile(cluster_id: int = 0) -> str:
@@ -57,7 +58,7 @@ def cluster_profile(cluster_id: int = 0) -> str:
     profile = clusterer.get_cluster_profile(cluster_id)
 
     if "erro" in profile:
-        return str(profile)
+        return to_json(profile)
 
     # Enriquece com dados originais se possível
     df = get_cached_data()
@@ -98,4 +99,4 @@ def cluster_profile(cluster_id: int = 0) -> str:
         except Exception as e:
             profile["nota"] = f"Enriquecimento parcial: {e}"
 
-    return str(profile)
+    return to_json(profile)

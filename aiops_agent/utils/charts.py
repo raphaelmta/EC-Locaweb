@@ -13,14 +13,21 @@ from typing import Optional
 import matplotlib
 matplotlib.use("Agg")  # backend sem GUI
 
-import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
+import matplotlib.style
 import numpy as np
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 
 logger = logging.getLogger(__name__)
 
-# Estilo dark premium
-plt.style.use("dark_background")
+# Estilo dark premium. Aplicado uma única vez, no import.
+#
+# Nota: aqui NÃO se usa pyplot. O pyplot mantém um registro global de figuras
+# que não é thread-safe, e os gráficos são gerados em paralelo (uma thread por
+# painel do dashboard, via asyncio.to_thread) — o que travava o servidor.
+# A API orientada a objetos (Figure + FigureCanvasAgg) não tem estado global.
+matplotlib.style.use("dark_background")
 COLORS = {
     "primary": "#6C63FF",
     "secondary": "#FF6584",
@@ -46,23 +53,40 @@ def plot_forecast(
     Returns:
         String base64 da imagem PNG.
     """
-    fig, ax = plt.subplots(figsize=(12, 5), facecolor=COLORS["bg"])
+    import datetime as _dt
+
+    def _as_date(valor):
+        """Converte 'YYYY-MM-DD' em date para o eixo virar temporal, não categórico."""
+        if isinstance(valor, str):
+            return _dt.date.fromisoformat(valor[:10])
+        return valor
+
+    fig = Figure(figsize=(12, 5), facecolor=COLORS["bg"])
+    ax = fig.add_subplot()
     ax.set_facecolor(COLORS["surface"])
 
     # Histórico
     if historical:
-        dates_h = [h["data"] for h in historical]
+        dates_h = [_as_date(h["data"]) for h in historical]
         values_h = [h["volume"] for h in historical]
         ax.plot(dates_h, values_h, color=COLORS["info"], linewidth=1.5, alpha=0.7, label="Histórico")
 
     # Previsão
     if predictions:
-        dates_p = [p["data"] for p in predictions]
+        dates_p = [_as_date(p["data"]) for p in predictions]
         values_p = [p["previsao_volume"] for p in predictions]
         lower = [p.get("intervalo_inferior", v * 0.8) for p, v in zip(predictions, values_p)]
         upper = [p.get("intervalo_superior", v * 1.2) for p, v in zip(predictions, values_p)]
 
-        ax.plot(dates_p, values_p, color=COLORS["primary"], linewidth=2.5, marker="o", label="Previsão", zorder=5)
+        # Emenda o último ponto histórico à previsão para não deixar buraco.
+        if historical:
+            dates_p = [dates_h[-1]] + dates_p
+            values_p = [values_h[-1]] + values_p
+            lower = [values_h[-1]] + lower
+            upper = [values_h[-1]] + upper
+
+        ax.plot(dates_p, values_p, color=COLORS["primary"], linewidth=2.5, marker="o",
+                markersize=4, label="Previsão", zorder=5)
         ax.fill_between(dates_p, lower, upper, alpha=0.2, color=COLORS["primary"], label="Intervalo 90%")
 
     ax.set_title(title, fontsize=14, fontweight="bold", color=COLORS["text"], pad=15)
@@ -72,7 +96,12 @@ def plot_forecast(
     ax.grid(True, alpha=0.2, color=COLORS["grid"])
     ax.tick_params(colors=COLORS["text"], labelsize=9)
 
-    plt.tight_layout()
+    # Sem isto o matplotlib empilha um rótulo por dia e o eixo vira um borrão.
+    ax.xaxis.set_major_locator(mdates.AutoDateLocator(maxticks=12))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    fig.autofmt_xdate(rotation=45, ha="right")
+
+    fig.tight_layout()
     return _fig_to_base64(fig)
 
 
@@ -82,12 +111,13 @@ def plot_ola_risk_gauge(probability: float, risk_level: str) -> str:
     Returns:
         String base64 da imagem PNG.
     """
-    fig, ax = plt.subplots(figsize=(6, 4), facecolor=COLORS["bg"], subplot_kw={"projection": "polar"})
+    fig = Figure(figsize=(6, 4), facecolor=COLORS["bg"])
+    ax = fig.add_subplot(projection="polar")
     ax.set_facecolor(COLORS["bg"])
 
     # Arco semicircular
     theta = np.linspace(np.pi, 0, 100)
-    colors_gradient = plt.cm.RdYlGn_r(np.linspace(0, 1, 100))
+    colors_gradient = matplotlib.colormaps["RdYlGn_r"](np.linspace(0, 1, 100))
 
     for i in range(len(theta) - 1):
         ax.bar(
@@ -111,7 +141,7 @@ def plot_ola_risk_gauge(probability: float, risk_level: str) -> str:
         y=0.15,
     )
 
-    plt.tight_layout()
+    fig.tight_layout()
     return _fig_to_base64(fig)
 
 
@@ -121,29 +151,43 @@ def plot_clusters_2d(coordinates: list[dict], profiles: dict) -> str:
     Returns:
         String base64 da imagem PNG.
     """
-    fig, ax = plt.subplots(figsize=(10, 7), facecolor=COLORS["bg"])
+    fig = Figure(figsize=(10, 7), facecolor=COLORS["bg"])
+    ax = fig.add_subplot()
     ax.set_facecolor(COLORS["surface"])
 
+    # Um scatter por cluster, não por ponto: com ~5.000 pontos, chamar
+    # ax.scatter individualmente cria 5.000 coleções e leva ~20s. Agrupado
+    # são 8 chamadas e o gráfico sai em menos de 1s.
+    por_cluster: dict[int, tuple[list, list]] = {}
     for coord in coordinates:
-        c = coord["cluster"]
-        color = CLUSTER_COLORS[c % len(CLUSTER_COLORS)]
-        ax.scatter(coord["x"], coord["y"], c=color, s=8, alpha=0.5)
+        xs, ys = por_cluster.setdefault(coord["cluster"], ([], []))
+        xs.append(coord["x"])
+        ys.append(coord["y"])
 
-    # Legenda com nomes dos clusters
-    for cid, profile in profiles.items():
-        color = CLUSTER_COLORS[int(cid) % len(CLUSTER_COLORS)]
-        name = profile.get("nome_sugerido", f"Cluster {cid}")
-        pct = profile.get("pct_total", 0)
-        ax.scatter([], [], c=color, s=50, label=f"{name} ({pct}%)")
+    for cid, (xs, ys) in sorted(por_cluster.items()):
+        perfil = profiles.get(str(cid), {})
+        nome = perfil.get("nome_sugerido", f"Cluster {cid}")
+        pct = perfil.get("pct_total", round(100 * len(xs) / max(len(coordinates), 1), 2))
+        ax.scatter(
+            xs, ys,
+            c=CLUSTER_COLORS[cid % len(CLUSTER_COLORS)],
+            s=8, alpha=0.5, label=f"{nome} ({pct}%)",
+        )
 
     ax.set_title("Segmentação de Incidentes (PCA 2D)", fontsize=14, fontweight="bold", color=COLORS["text"])
     ax.set_xlabel("Componente Principal 1", fontsize=11, color=COLORS["text"])
     ax.set_ylabel("Componente Principal 2", fontsize=11, color=COLORS["text"])
-    ax.legend(framealpha=0.3, fontsize=9, loc="best")
+
+    # Marcadores da legenda maiores/opacos que os pontos do scatter (s=8, alpha=0.5).
+    legenda = ax.legend(framealpha=0.3, fontsize=9, loc="best")
+    for handle in legenda.legend_handles:
+        handle.set_sizes([50])
+        handle.set_alpha(1.0)
+
     ax.grid(True, alpha=0.1, color=COLORS["grid"])
     ax.tick_params(colors=COLORS["text"])
 
-    plt.tight_layout()
+    fig.tight_layout()
     return _fig_to_base64(fig)
 
 
@@ -153,7 +197,8 @@ def plot_kpi_bars(kpi_data: dict) -> str:
     Returns:
         String base64 da imagem PNG.
     """
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5), facecolor=COLORS["bg"])
+    fig = Figure(figsize=(12, 5), facecolor=COLORS["bg"])
+    axes = fig.subplots(1, 2)
 
     for idx, (priority, data) in enumerate(kpi_data.items()):
         ax = axes[idx]
@@ -185,7 +230,7 @@ def plot_kpi_bars(kpi_data: dict) -> str:
         ax.tick_params(colors=COLORS["text"])
 
     fig.suptitle("Atingimento de KPI", fontsize=14, fontweight="bold", color=COLORS["text"])
-    plt.tight_layout()
+    fig.tight_layout()
     return _fig_to_base64(fig)
 
 
@@ -195,7 +240,8 @@ def plot_anomalies_timeline(anomalies: list[dict], normal_mean: float, normal_st
     Returns:
         String base64 da imagem PNG.
     """
-    fig, ax = plt.subplots(figsize=(12, 5), facecolor=COLORS["bg"])
+    fig = Figure(figsize=(12, 5), facecolor=COLORS["bg"])
+    ax = fig.add_subplot()
     ax.set_facecolor(COLORS["surface"])
 
     if anomalies:
@@ -227,15 +273,15 @@ def plot_anomalies_timeline(anomalies: list[dict], normal_mean: float, normal_st
     ax.grid(True, alpha=0.1, color=COLORS["grid"])
     ax.tick_params(colors=COLORS["text"], labelsize=8, labelrotation=45)
 
-    plt.tight_layout()
+    fig.tight_layout()
     return _fig_to_base64(fig)
 
 
-def _fig_to_base64(fig: plt.Figure) -> str:
+def _fig_to_base64(fig: Figure) -> str:
     """Converte Figure matplotlib para string base64 PNG."""
+    FigureCanvasAgg(fig)
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=150, bbox_inches="tight")
-    plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode("utf-8")
 

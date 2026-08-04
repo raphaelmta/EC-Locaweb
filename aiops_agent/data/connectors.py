@@ -49,7 +49,9 @@ class CSVConnector(BaseConnector):
 
         logger.info("Carregando dados de %s", path)
 
-        if path.suffix.lower() in (".xlsx", ".xls"):
+        if path.suffix.lower() == ".parquet":
+            df = pd.read_parquet(path)
+        elif path.suffix.lower() in (".xlsx", ".xls"):
             df = pd.read_excel(path, engine="openpyxl")
         elif path.suffix.lower() == ".csv":
             # Tenta detectar separador automaticamente
@@ -73,15 +75,13 @@ class OracleConnector(BaseConnector):
         self._connection = None
 
     def _connect(self):
-        """Estabelece conexão com o Oracle."""
+        """Estabelece conexão com o Oracle em thin mode.
+
+        O python-oracledb já opera em thin mode por padrão; chamar
+        ``init_oracle_client()`` faz justamente o contrário — ativa o modo
+        thick e passa a exigir o Oracle Instant Client instalado.
+        """
         if self._connection is None:
-            try:
-                import oracledb
-
-                oracledb.init_oracle_client()  # thin mode
-            except Exception:
-                pass
-
             import oracledb
 
             self._connection = oracledb.connect(

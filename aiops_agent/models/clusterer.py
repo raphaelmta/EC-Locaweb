@@ -186,6 +186,15 @@ class IncidentClusterer:
 
         return self._cluster_profiles[key]
 
+    def get_all_profiles(self) -> dict:
+        """Retorna os perfis de todos os clusters, indexados por id (string).
+
+        Returns:
+            Dict ``{"0": {...}, "1": {...}}``; vazio se o modelo não foi treinado.
+        """
+        self._load()
+        return self._cluster_profiles or {}
+
     def get_pca_coordinates(self, df: pd.DataFrame) -> list[dict]:
         """Retorna coordenadas PCA 2D para visualização.
 
@@ -251,27 +260,82 @@ class IncidentClusterer:
 
             profiles[str(cluster_id)] = profile
 
+        self._desambiguar_nomes(profiles)
         return profiles
 
     @staticmethod
+    def _desambiguar_nomes(profiles: dict) -> None:
+        """Garante nomes únicos entre clusters, alterando ``profiles`` no local.
+
+        Mesmo com o nome composto, dois clusters podem colidir. Nesse caso
+        anexamos o traço que melhor os separa (duração média), preservando a
+        legibilidade da legenda.
+        """
+        from collections import defaultdict
+
+        por_nome = defaultdict(list)
+        for cid, prof in profiles.items():
+            por_nome[prof["nome_sugerido"]].append(cid)
+
+        for nome, ids in por_nome.items():
+            if len(ids) < 2:
+                continue
+            # Ordena por duração média: o sufixo passa a ter significado.
+            ids_ordenados = sorted(ids, key=lambda c: profiles[c].get("media_duracao_horas", 0))
+            for pos, cid in enumerate(ids_ordenados, start=1):
+                dur = profiles[cid].get("media_duracao_horas", 0)
+                profiles[cid]["nome_sugerido"] = f"{nome} (perfil {pos}: ~{dur:.0f}h)"
+
+    @staticmethod
     def _suggest_name(profile: dict) -> str:
-        """Sugere um nome descritivo para o cluster."""
+        """Sugere um nome descritivo para o cluster.
+
+        O nome é composto por origem + comportamento dominante + janela de
+        horário. Um rótulo baseado só na origem não serve: ~85% dos
+        incidentes vêm de monitoramento, então quase todos os clusters
+        receberiam a mesma etiqueta e a legenda do gráfico perderia sentido.
+        """
         pri = profile.get("media_prioridade_num", 3)
         mon = profile.get("media_is_monitoramento", 0)
         dur = profile.get("media_duracao_horas", 0)
         sem_int = profile.get("media_is_sem_intervencao", 0)
+        filho = profile.get("media_is_child_incident", 0)
+        fds = profile.get("media_is_weekend", 0)
+        comercial = profile.get("media_is_business_hours", 0)
+        sla = profile.get("media_sla_ratio", 0)
 
         if mon > 0.7:
-            return "Alertas de Monitoramento"
-        elif pri <= 2 and dur > 4:
-            return "Incidentes Críticos de Infra"
-        elif sem_int > 0.5:
-            return "Auto-resolvidos (Sem Intervenção)"
-        elif pri >= 4:
-            return "Incidentes de Baixa Prioridade"
+            base = "Alertas de Monitoramento"
+        elif mon < 0.3:
+            base = "Chamados Manuais"
+        else:
+            base = "Incidentes Mistos"
+
+        if filho > 0.7:
+            traco = "em cascata"
+        elif sla > 1.0:
+            traco = "com OLA estourado"
         elif dur > 12:
-            return "Incidentes de Longa Duração"
-        return f"Grupo Operacional {profile.get('cluster_id', '?')}"
+            traco = "de longa duração"
+        elif sem_int > 0.7:
+            traco = "auto-resolvidos"
+        elif pri <= 2.5:
+            traco = "de alta prioridade"
+        elif pri >= 3.8:
+            traco = "de baixa prioridade"
+        else:
+            traco = ""
+
+        if fds > 0.7:
+            janela = "— fim de semana"
+        elif comercial > 0.85:
+            janela = "— horário comercial"
+        elif comercial < 0.2:
+            janela = "— fora do horário"
+        else:
+            janela = ""
+
+        return " ".join(p for p in (base, traco, janela) if p)
 
     def _save(self):
         if self._model and self._scaler and self._pca:

@@ -13,8 +13,13 @@ from dotenv import load_dotenv
 
 # ── Resolve .env ────────────────────────────────────────────────────────────
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
-_ENV_PATH = _PROJECT_ROOT / ".env"
-load_dotenv(_ENV_PATH)
+_PACKAGE_ROOT = Path(__file__).resolve().parent
+
+# Carrega o .env da raiz e o do pacote (convenção do ADK Web).
+# O primeiro a definir uma chave vence, então a raiz tem precedência.
+for _env_path in (_PROJECT_ROOT / ".env", _PACKAGE_ROOT / ".env"):
+    if _env_path.exists():
+        load_dotenv(_env_path)
 
 
 # ── GCP Credentials ────────────────────────────────────────────────────────
@@ -76,9 +81,14 @@ def _set_project_from_file(path: Path) -> None:
 
 # ── Data Config ─────────────────────────────────────────────────────────────
 DATA_SOURCE = os.getenv("DATA_SOURCE", "csv")
+
+# Prefere o Parquet (~250× mais rápido que o XLSX); cai no XLSX bruto se o
+# Parquet ainda não tiver sido gerado por scripts/converter_dataset.py.
+_PARQUET_PATH = _PROJECT_ROOT / "data" / "raw" / "incidentes.parquet"
+_XLSX_PATH = _PROJECT_ROOT / "assesment" / "Material Locaweb" / "LW-DATASET.xlsx"
 DATA_PATH = os.getenv(
     "DATA_PATH",
-    str(_PROJECT_ROOT / "assesment" / "Material Locaweb" / "LW-DATASET.xlsx"),
+    str(_PARQUET_PATH if _PARQUET_PATH.exists() else _XLSX_PATH),
 )
 
 # ── Oracle Config ───────────────────────────────────────────────────────────
@@ -90,8 +100,15 @@ ORACLE_PASSWORD = os.getenv("ORACLE_PASSWORD", "")
 BQ_DATASET = os.getenv("BQ_DATASET", "")
 BQ_TABLE = os.getenv("BQ_TABLE", "")
 
+# ── Vertex AI ───────────────────────────────────────────────────────────────
+# O SDK só usa o Vertex AI se GOOGLE_GENAI_USE_VERTEXAI=TRUE; sem isso ele cai
+# na Gemini Developer API e exige GOOGLE_API_KEY.
+os.environ.setdefault("GOOGLE_GENAI_USE_VERTEXAI", "TRUE")
+# 'global' é a região onde gemini-3.1-flash-lite está disponível neste projeto.
+os.environ.setdefault("GOOGLE_CLOUD_LOCATION", "global")
+
 # ── Model Config ────────────────────────────────────────────────────────────
-MODEL_LLM = "gemini-3.1-flash-lite"  # LLM para o agente
+MODEL_LLM = "gemini-3.5-flash-lite"  # LLM para o agente
 MODEL_DATA_DIR = _PROJECT_ROOT / "data" / "processed"
 MODEL_DATA_DIR.mkdir(parents=True, exist_ok=True)
 

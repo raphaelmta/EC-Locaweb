@@ -5,6 +5,7 @@ Transforma o DataFrame limpo em features numéricas prontas para ML.
 """
 
 import logging
+import threading
 from typing import Optional
 
 import numpy as np
@@ -15,8 +16,10 @@ from ..config import SLA_LIMITS_HOURS
 
 logger = logging.getLogger(__name__)
 
-# Cache de label encoders para reuso
+# Cache de label encoders para reuso, protegido por lock: build_features roda
+# em paralelo (uma thread por painel do dashboard).
 _ENCODERS: dict[str, LabelEncoder] = {}
+_ENCODERS_LOCK = threading.Lock()
 
 
 def build_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -138,6 +141,55 @@ def build_daily_series(df: pd.DataFrame) -> pd.DataFrame:
     return daily
 
 
+def trim_to_dense_period(
+    daily: pd.DataFrame,
+    date_col: str = "ds",
+    min_dias: int = 60,
+) -> pd.DataFrame:
+    """Recorta a série ao trecho final sem lacunas de dias.
+
+    O dataset da Locaweb cobre 2023-2025, mas 2023 e 2024 somam apenas 732
+    registros esparsos (dias isolados, 1-3 incidentes) contra ~122 mil em
+    2025. Treinar sobre os dois regimes faz o modelo aprender a média entre
+    eles e prever ~85 onde o real é ~755. Aqui ficamos só com a janela
+    contígua mais recente, que é o regime operacional de fato vigente.
+
+    Args:
+        daily: Série diária ordenada, com uma coluna de data.
+        date_col: Nome da coluna de data.
+        min_dias: Se o trecho denso for menor que isso, devolve a série
+            original — melhor treinar com ruído do que com quase nada.
+
+    Returns:
+        Sub-série contígua (cópia), ou a série original se o recorte for curto.
+    """
+    if date_col not in daily.columns or len(daily) < 2:
+        return daily
+
+    s = daily.sort_values(date_col).reset_index(drop=True)
+    datas = pd.to_datetime(s[date_col])
+
+    # Índice logo após a última lacuna (diferença > 1 dia).
+    gaps = datas.diff().dt.days.gt(1)
+    inicio = int(gaps[::-1].idxmax()) if gaps.any() else 0
+
+    recorte = s.iloc[inicio:].reset_index(drop=True)
+
+    if len(recorte) < min_dias:
+        logger.warning(
+            "Trecho denso tem apenas %d dias (< %d); mantendo a série completa de %d dias.",
+            len(recorte), min_dias, len(s),
+        )
+        return s
+
+    if inicio > 0:
+        logger.info(
+            "Série recortada ao período denso: %d → %d dias (a partir de %s).",
+            len(s), len(recorte), recorte[date_col].iloc[0],
+        )
+    return recorte
+
+
 def build_daily_series_by(
     df: pd.DataFrame,
     group_col: str,
@@ -190,13 +242,20 @@ def get_feature_columns() -> list[str]:
 
 def _label_encode(name: str, series: pd.Series) -> pd.Series:
     """Aplica Label Encoding com cache do encoder."""
-    if name not in _ENCODERS:
-        _ENCODERS[name] = LabelEncoder()
-        # Fit com todos os valores únicos (incluindo vazio)
-        unique_vals = series.fillna("_DESCONHECIDO_").unique()
-        _ENCODERS[name].fit(unique_vals)
+    enc = _ENCODERS.get(name)
 
-    enc = _ENCODERS[name]
+    if enc is None:
+        # O cache é compartilhado entre as threads que geram os gráficos do
+        # dashboard em paralelo. Publicar o encoder antes do fit fazia outra
+        # thread pegá-lo sem `classes_` e estourar AttributeError.
+        with _ENCODERS_LOCK:
+            enc = _ENCODERS.get(name)
+            if enc is None:
+                novo = LabelEncoder()
+                # Fit com todos os valores únicos (incluindo vazio)
+                novo.fit(series.fillna("_DESCONHECIDO_").unique())
+                _ENCODERS[name] = novo  # publicado somente após o fit
+                enc = novo
     filled = series.fillna("_DESCONHECIDO_")
     # Handle unseen labels
     known = set(enc.classes_)

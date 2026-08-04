@@ -35,6 +35,10 @@ class VolumeForecaster:
         self._prophet_model = None
         self._lgbm_model = None
         self._is_trained = False
+        # Última linha de features diárias observada, usada para projetar o
+        # futuro no LightGBM (ver _build_future_features).
+        self._last_context: dict = {}
+        self._lgbm_features: list[str] = []
 
     def train(self, daily_series: pd.DataFrame, feature_df: Optional[pd.DataFrame] = None) -> dict:
         """Treina os modelos de previsão.
@@ -46,7 +50,19 @@ class VolumeForecaster:
         Returns:
             Dict com métricas de treinamento.
         """
+        from ..data.feature_engineering import trim_to_dense_period
+
         metrics = {}
+
+        # Descarta o resíduo esparso de 2023-2024 (ver trim_to_dense_period).
+        n_original = len(daily_series)
+        daily_series = trim_to_dense_period(daily_series)
+        metrics["periodo_treino"] = {
+            "dias_disponiveis": n_original,
+            "dias_utilizados": len(daily_series),
+            "inicio": str(daily_series["ds"].min().date()),
+            "fim": str(daily_series["ds"].max().date()),
+        }
 
         # ── Prophet ─────────────────────────────────────────────────────
         logger.info("Treinando Prophet com %d dias de dados...", len(daily_series))
@@ -111,6 +127,22 @@ class VolumeForecaster:
                         num_boost_round=200,
                         callbacks=[lgb.early_stopping(20), lgb.log_evaluation(0)],
                     )
+
+                    # Guarda o contexto do último dia observado para projetar
+                    # o futuro sem zerar lags/rolling (que ficariam fora da
+                    # distribuição de treino e colapsariam a previsão).
+                    self._lgbm_features = list(X.columns)
+                    ultimo = daily_features.iloc[-1]
+                    self._last_context = {
+                        "avg_priority": float(ultimo["avg_priority"]),
+                        "pct_monitoring": float(ultimo["pct_monitoring"]),
+                        "n_categories": float(ultimo["n_categories"]),
+                        "lag_1": float(ultimo["y"]),
+                        "lag_7": float(daily_features["y"].iloc[-7])
+                        if len(daily_features) >= 7 else float(ultimo["y"]),
+                        "rolling_7": float(daily_features["y"].tail(7).mean()),
+                        "rolling_30": float(daily_features["y"].tail(30).mean()),
+                    }
 
                     # Métricas
                     val_pred = self._lgbm_model.predict(X_val)
@@ -202,6 +234,11 @@ class VolumeForecaster:
         daily["ds"] = pd.to_datetime(daily["ds"])
         daily = daily.sort_values("ds")
 
+        # Mesmo recorte aplicado ao Prophet: os lags só fazem sentido dentro
+        # de um regime contínuo.
+        from ..data.feature_engineering import trim_to_dense_period
+        daily = trim_to_dense_period(daily)
+
         # Features temporais
         daily["day_of_week"] = daily["ds"].dt.dayofweek
         daily["month"] = daily["ds"].dt.month
@@ -216,15 +253,32 @@ class VolumeForecaster:
         return daily.dropna()
 
     def _build_future_features(self, date: pd.Timestamp) -> list:
-        """Constrói features para uma data futura (para LightGBM)."""
+        """Constrói features para uma data futura (para LightGBM).
+
+        Lags e médias móveis não existem para datas futuras. Zerá-los joga a
+        entrada para fora da distribuição de treino e faz o modelo prever
+        valores absurdos, então repetimos o contexto do último dia observado
+        (persistência) e deixamos apenas o calendário variar.
+
+        Args:
+            date: Data a prever.
+
+        Returns:
+            Lista de features na mesma ordem usada no treino.
+        """
+        ctx = self._last_context
+        calendario = {
+            "day_of_week": date.dayofweek,
+            "month": date.month,
+            "is_weekend": int(date.dayofweek >= 5),
+        }
+
+        if not ctx or not self._lgbm_features:
+            raise ValueError("Contexto do LightGBM indisponível; retreine o forecaster.")
+
         return [
-            0,      # avg_priority placeholder
-            0,      # pct_monitoring placeholder
-            0,      # n_categories placeholder
-            date.dayofweek,
-            date.month,
-            int(date.dayofweek >= 5),
-            0, 0, 0, 0,  # lags e rolling (zero para futuro)
+            calendario.get(nome, ctx.get(nome, 0.0))
+            for nome in self._lgbm_features
         ]
 
     def _save(self):
@@ -232,7 +286,16 @@ class VolumeForecaster:
         if self._prophet_model:
             joblib.dump(self._prophet_model, _MODEL_PATH_PROPHET)
         if self._lgbm_model:
-            joblib.dump(self._lgbm_model, _MODEL_PATH_LGBM)
+            # O contexto do último dia vai junto: sem ele o modelo carregado
+            # não consegue montar as features futuras.
+            joblib.dump(
+                {
+                    "model": self._lgbm_model,
+                    "last_context": self._last_context,
+                    "features": self._lgbm_features,
+                },
+                _MODEL_PATH_LGBM,
+            )
 
     def _load(self):
         """Carrega modelos do disco."""
@@ -241,7 +304,16 @@ class VolumeForecaster:
                 self._prophet_model = joblib.load(_MODEL_PATH_PROPHET)
                 self._is_trained = True
             if _MODEL_PATH_LGBM.exists():
-                self._lgbm_model = joblib.load(_MODEL_PATH_LGBM)
+                data = joblib.load(_MODEL_PATH_LGBM)
+                # Formato antigo persistia só o booster.
+                if isinstance(data, dict) and "model" in data:
+                    self._lgbm_model = data["model"]
+                    self._last_context = data.get("last_context", {})
+                    self._lgbm_features = data.get("features", [])
+                else:
+                    self._lgbm_model = data
+                    self._last_context = {}
+                    self._lgbm_features = []
 
 
 # Singleton

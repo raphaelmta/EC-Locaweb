@@ -9,6 +9,7 @@ import pandas as pd
 from ..data.pipeline import get_cached_data
 from ..data.feature_engineering import build_features
 from ..models.ola_risk import get_ola_classifier
+from ..utils.serialization import error_json, to_json
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +92,7 @@ def predict_ola_risk(
         "hora_abertura": hour,
     }
 
-    return str(result)
+    return to_json(result)
 
 
 def ola_dashboard() -> str:
@@ -107,7 +108,7 @@ def ola_dashboard() -> str:
     """
     df = get_cached_data()
     if df is None:
-        return "Dados não carregados. Use 'load_dataset' primeiro."
+        return error_json("Dados não carregados. Use a tool 'load_dataset' primeiro.")
 
     from ..config import SLA_LIMITS_HOURS, KPI_OLA_TARGETS
 
@@ -175,4 +176,4 @@ def ola_dashboard() -> str:
                         }
                         break
 
-    return str(dashboard)
+    return to_json(dashboard)

@@ -46,18 +46,25 @@ class OLARiskClassifier:
         self._is_trained = False
         self._feature_names: list[str] = []
 
-    def train(self, df: pd.DataFrame) -> dict:
+    def train(self, df: pd.DataFrame, target_col: str = "sla_violado_calc") -> dict:
         """Treina o classificador de risco de OLA.
 
         Args:
-            df: DataFrame com features e coluna 'sla_violado_calc'.
+            df: DataFrame com features.
+            target_col: Coluna alvo. ``'sla_violado_calc'`` usa a regra
+                calculada (duração > limite do SLA); ``'kpi_violado'`` usa o
+                rótulo oficial do ITSM. Os dois divergem bastante — ver
+                ``comparar_alvos``.
 
         Returns:
-            Dict com métricas de treinamento (AUC-ROC, precision, recall).
+            Dict com métricas de treinamento. Inclui PR-AUC e a taxa de
+            positivos: com classes muito desbalanceadas o AUC-ROC fica alto
+            mesmo para um modelo pouco útil na prática.
         """
         import lightgbm as lgb
         from sklearn.metrics import (
-            roc_auc_score, precision_score, recall_score, f1_score,
+            average_precision_score, roc_auc_score,
+            precision_score, recall_score, f1_score,
         )
 
         # Filtra apenas incidentes que entram no KPI
@@ -71,7 +78,19 @@ class OLARiskClassifier:
         if "sla_violado_calc" not in kpi_df.columns:
             kpi_df["sla_violado_calc"] = self._calculate_sla_violation(kpi_df)
 
-        target = kpi_df["sla_violado_calc"].astype(int)
+        if target_col not in kpi_df.columns:
+            return {
+                "status": "erro",
+                "mensagem": f"Coluna alvo '{target_col}' não encontrada",
+            }
+
+        target = kpi_df[target_col].astype(int)
+
+        if target.nunique() < 2:
+            return {
+                "status": "erro",
+                "mensagem": f"Alvo '{target_col}' tem uma única classe no recorte",
+            }
 
         # Seleciona features disponíveis
         available = [f for f in OLA_FEATURES if f in kpi_df.columns]
@@ -117,8 +136,16 @@ class OLARiskClassifier:
         val_proba = self._model.predict(X_val)
         val_pred = (val_proba >= 0.5).astype(int)
 
+        # PR-AUC é a métrica de referência aqui: baseline = taxa de positivos,
+        # então mostra o ganho real sobre o acaso em classes raras.
+        pr_auc = average_precision_score(y_val, val_proba)
+        baseline = float(y_val.mean())
+
         metrics = {
             "status": "treinado",
+            "alvo": target_col,
+            "pr_auc": round(pr_auc, 4),
+            "pr_auc_baseline": round(baseline, 4),
             "auc_roc": round(roc_auc_score(y_val, val_proba), 4),
             "precision": round(precision_score(y_val, val_pred, zero_division=0), 4),
             "recall": round(recall_score(y_val, val_pred, zero_division=0), 4),
@@ -130,8 +157,45 @@ class OLARiskClassifier:
         }
 
         self._save()
-        logger.info("OLA Risk treinado: AUC=%.4f, F1=%.4f", metrics["auc_roc"], metrics["f1"])
+        logger.info(
+            "OLA Risk treinado (alvo=%s): PR-AUC=%.4f (baseline %.4f), F1=%.4f",
+            target_col, pr_auc, baseline, metrics["f1"],
+        )
         return metrics
+
+    def comparar_alvos(self, df: pd.DataFrame) -> dict:
+        """Treina e avalia o modelo com cada um dos dois alvos possíveis.
+
+        Os alvos divergem: ``sla_violado_calc`` (duração > limite de SLA)
+        marca ~14% dos incidentes de KPI como violação, enquanto o rótulo
+        oficial ``kpi_violado`` marca ~1%. A diferença vem das regras de
+        negócio do ITSM (pausas de relógio, abonos, reclassificações) que a
+        duração bruta não captura.
+
+        O estado final do modelo volta a ser o alvo padrão
+        (``sla_violado_calc``), então é seguro chamar a qualquer momento.
+
+        Args:
+            df: DataFrame com features (saída de ``build_features``).
+
+        Returns:
+            Dict com as métricas de cada alvo, lado a lado.
+        """
+        resultados = {}
+        for alvo in ("sla_violado_calc", "kpi_violado"):
+            resultados[alvo] = self.train(df, target_col=alvo)
+
+        # Retreina no alvo padrão para deixar o modelo persistido consistente.
+        self.train(df, target_col="sla_violado_calc")
+
+        return {
+            "titulo": "Comparativo de alvos — OLA Risk",
+            "nota": (
+                "sla_violado_calc = regra técnica (duração > limite); "
+                "kpi_violado = rótulo oficial do ITSM com regras de negócio."
+            ),
+            "por_alvo": resultados,
+        }
 
     def predict(self, df: pd.DataFrame) -> list[dict]:
         """Prediz risco de violação de OLA para incidentes.

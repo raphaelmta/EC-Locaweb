@@ -554,6 +554,40 @@ body::before {
   border-radius: var(--radius-sm);
 }
 
+/* Botão de carga/treino da tela inicial. */
+.train-btn {
+  margin: 0 auto 2.5rem;
+  display: block;
+  padding: 0.85rem 1.75rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: #fff;
+  background: var(--accent-purple);
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.train-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px var(--accent-purple-glow);
+}
+
+.train-btn:active {
+  transform: translateY(0);
+}
+
+/* Mensagem exibida quando um gráfico não pôde ser gerado. */
+.chart-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
 /* ── Full Width Sections ────────────────────────────────────────────── */
 .section-full {
   grid-column: 1 / -1;

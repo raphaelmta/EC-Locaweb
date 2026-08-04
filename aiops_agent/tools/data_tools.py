@@ -12,6 +12,7 @@ from ..models.forecaster import get_forecaster
 from ..models.ola_risk import get_ola_classifier
 from ..models.anomaly_detector import get_anomaly_detector
 from ..models.clusterer import get_clusterer
+from ..utils.serialization import error_json, to_json
 
 logger = logging.getLogger(__name__)
 
@@ -79,11 +80,11 @@ def load_dataset(source: str = "csv", path_or_query: str = "") -> str:
         except Exception as e:
             results["modelos"]["clusterer"] = {"status": "erro", "mensagem": str(e)}
 
-        return str(results)
+        return to_json(results)
 
     except Exception as e:
         logger.error("Erro ao carregar dataset: %s", e)
-        return f"Erro ao carregar dados: {e}"
+        return error_json(f"Erro ao carregar dados: {e}")
 
 
 def query_incidents(
@@ -115,7 +116,7 @@ def query_incidents(
     """
     df = get_cached_data()
     if df is None:
-        return "Dados não carregados. Use 'load_dataset' primeiro."
+        return error_json("Dados não carregados. Use a tool 'load_dataset' primeiro.")
 
     filtered = df.copy()
 
@@ -149,7 +150,7 @@ def query_incidents(
             elif hasattr(v, "isoformat"):
                 r[k] = v.isoformat()
 
-    return str({
+    return to_json({
         "filtros_aplicados": {
             k: v for k, v in {
                 "prioridade": priority, "categoria": category,
@@ -174,7 +175,7 @@ def get_data_summary() -> str:
     """
     df = get_cached_data()
     if df is None:
-        return "Dados não carregados. Use 'load_dataset' primeiro."
+        return error_json("Dados não carregados. Use a tool 'load_dataset' primeiro.")
 
     summary = {
         "total_registros": len(df),
@@ -232,4 +233,4 @@ def get_data_summary() -> str:
             ) if "kpi_violado" in kpi.columns else 0,
         }
 
-    return str(summary)
+    return to_json(summary)

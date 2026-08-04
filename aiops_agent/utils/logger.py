@@ -29,3 +29,6 @@ def setup_logging(level: str = "INFO") -> None:
         "google", "grpc",
     ]:
         logging.getLogger(noisy).setLevel(logging.WARNING)
+
+    # "Importing plotly failed" sai em ERROR e passaria pelo filtro acima.
+    logging.getLogger("prophet.plot").setLevel(logging.CRITICAL)

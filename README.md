@@ -8,21 +8,22 @@
 ## Sumário
 
 1. [Visão Geral](#-visão-geral)
-2. [O Desafio](#-o-desafio)
-3. [Arquitetura Geral da Solução](#-arquitetura-geral-da-solução)
-4. [Pipeline de Dados](#-pipeline-de-dados)
-5. [Engenharia de Features](#-engenharia-de-features)
-6. [Modelo 1 — Forecaster (Previsão de Volume)](#-modelo-1--forecaster-previsão-de-volume)
-7. [Modelo 2 — OLA Risk Classifier (Risco de Violação SLA)](#%EF%B8%8F-modelo-2--ola-risk-classifier-risco-de-violação-sla)
-8. [Modelo 3 — Anomaly Detector (Detecção de Anomalias)](#-modelo-3--anomaly-detector-detecção-de-anomalias)
-9. [Modelo 4 — Incident Clusterer (Segmentação)](#-modelo-4--incident-clusterer-segmentação)
-10. [Agente Conversacional (ADK + Gemini)](#-agente-conversacional-adk--gemini)
-11. [Web UI — Dashboard Interativo](#-web-ui--dashboard-interativo)
-12. [Regras de Negócio (SLA/OLA/KPI)](#-regras-de-negócio-slaoalkpi)
-13. [Estrutura do Projeto](#-estrutura-do-projeto)
-14. [Tecnologias e Dependências](#-tecnologias-e-dependências)
-15. [Quick Start](#-quick-start)
-16. [Equipe](#-equipe)
+2. [MVP em Execução (Sprint 3)](#-mvp-em-execução-sprint-3)
+3. [O Desafio](#-o-desafio)
+4. [Arquitetura Geral da Solução](#-arquitetura-geral-da-solução)
+5. [Pipeline de Dados](#-pipeline-de-dados)
+6. [Engenharia de Features](#-engenharia-de-features)
+7. [Modelo 1 — Forecaster (Previsão de Volume)](#-modelo-1--forecaster-previsão-de-volume)
+8. [Modelo 2 — OLA Risk Classifier (Risco de Violação SLA)](#%EF%B8%8F-modelo-2--ola-risk-classifier-risco-de-violação-sla)
+9. [Modelo 3 — Anomaly Detector (Detecção de Anomalias)](#-modelo-3--anomaly-detector-detecção-de-anomalias)
+10. [Modelo 4 — Incident Clusterer (Segmentação)](#-modelo-4--incident-clusterer-segmentação)
+11. [Agente Conversacional (ADK + Gemini)](#-agente-conversacional-adk--gemini)
+12. [Web UI — Dashboard Interativo](#-web-ui--dashboard-interativo)
+13. [Regras de Negócio (SLA/OLA/KPI)](#-regras-de-negócio-slaoalkpi)
+14. [Estrutura do Projeto](#-estrutura-do-projeto)
+15. [Tecnologias e Dependências](#-tecnologias-e-dependências)
+16. [Quick Start](#-quick-start)
+17. [Equipe](#-equipe)
 
 ---
 
@@ -41,22 +42,48 @@ A arquitetura é inspirada no projeto **Matrix Vision (Arquitetura 5 — Vision 
 
 ---
 
+## 📸 MVP em Execução (Sprint 3)
+
+Capturas reais do sistema rodando sobre os **122.543 incidentes** do dataset oficial — modelos treinados, dashboard populado pela API e agente respondendo em linguagem natural.
+
+### Dashboard com os 4 modelos ativos
+
+Métricas consolidadas (total, atingimento de KPI, OLAs violados, anomalias em 30d) e a previsão de volume D+7 do ensemble Prophet + LightGBM, com intervalo de confiança de 90%:
+
+![Dashboard do MVP com métricas e previsão de volume](docs/prints/mvp_dashboard.png)
+
+### Agente explicando a previsão de volume
+
+O operador pergunta em português; o agente aciona a tool `predict_volume`, interpreta o resultado do ensemble e devolve análise com recomendações operacionais:
+
+![Chat do agente respondendo sobre previsão de volume](docs/prints/mvp_chat_resposta.png)
+
+### Agente analisando KPIs e sugerindo plano de ação
+
+Consulta sobre KPIs de OLA por prioridade — o agente calcula o atingimento das metas contratuais e propõe ações (revisão de filas, automação de triagem, monitoramento ativo de SLA):
+
+![Chat do agente respondendo sobre KPIs de OLA](docs/prints/mvp_chat_kpi.png)
+
+> 🔬 As evidências quantitativas (EDA completa e avaliação dos modelos com PR-AUC, backtest e matriz de confusão) estão em [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) e [`notebooks/02_avaliacao_modelos.ipynb`](notebooks/02_avaliacao_modelos.ipynb), ambos executados. A gestão do projeto está em [`docs/KANBAN.md`](docs/KANBAN.md).
+
+---
+
 ## 🎯 O Desafio
 
 A Locaweb opera uma infraestrutura de tecnologia **24×7**, onde incidentes operacionais são registrados diariamente em uma plataforma ITSM. O dataset fornecido contém **~122.544 incidentes** com 19 campos.
 
 Os alunos devem atuar como cientistas de dados e engenheiros de AIOps para:
 
-| Entregável | Nossa Solução |
-|-----------|--------------|
-| **Análise Exploratória (EDA)** | Notebook dedicado + agente que responde perguntas sobre os dados |
-| **Modelagem Preditiva** | 4 modelos: Prophet+LightGBM, LightGBM Classifier, Isolation Forest, K-Means |
-| **Previsão D+1 e D+7** | Forecaster com ensemble Prophet + LightGBM |
-| **Risco de perda de OLA** | Classificador binário com explicabilidade SHAP |
-| **Classificação/Clusterização** | K-Means com PCA e auto-seleção de K |
-| **Explicabilidade** | SHAP values, feature importance, nomes descritivos de clusters |
-| **Visualizações** | Dashboard interativo + gráficos dark theme |
-| **Recomendações práticas** | Agente gera insights e recomendações acionáveis automaticamente |
+| Entregável                               | Nossa Solução                                                             |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| **Análise Exploratória (EDA)**    | Notebook dedicado + agente que responde perguntas sobre os dados            |
+| **Modelagem Preditiva**             | 4 modelos: Prophet+LightGBM, LightGBM Classifier, Isolation Forest, K-Means |
+| **Previsão D+1 e D+7**             | Forecaster com ensemble Prophet + LightGBM                                  |
+| **Risco de perda de OLA**           | Classificador binário com explicabilidade SHAP                             |
+| **Classificação/Clusterização** | K-Means com PCA e auto-seleção de K                                       |
+| **Explicabilidade**                 | SHAP values, feature importance, nomes descritivos de clusters              |
+| **Visualizações**                 | Dashboard interativo + gráficos dark theme                                 |
+| **Recomendações práticas**       | Agente gera insights e recomendações acionáveis automaticamente          |
 
 ---
 
@@ -87,7 +114,7 @@ Os alunos devem atuar como cientistas de dados e engenheiros de AIOps para:
 ┌──────────────────────────────────────────────────────────────────────────┐
 │                    GOOGLE ADK RUNNER                                      │
 │              ┌─────────────────────────────┐                             │
-│              │   Gemini 3.1 Flash Lite      │                             │
+│              │   Gemini 3.5 Flash Lite      │                             │
 │              │   (Vertex AI)                │                             │
 │              │                              │                             │
 │              │  System Prompt:              │                             │
@@ -146,17 +173,17 @@ Os alunos devem atuar como cientistas de dados e engenheiros de AIOps para:
 
 ### Comparativo com Matrix Vision
 
-| Aspecto | **Matrix Vision Agent** (Arq. 5) | **AIOps Locaweb Agent** |
-|---------|----------------------------------|------------------------|
-| **Domínio** | Visão computacional | Operações de TI (ITSM) |
-| **Agente** | ADK + Gemini 2.0 Flash | ADK + Gemini 3.1 Flash Lite |
-| **Modelos orquestrados** | 4 YOLO (seg, bbox, SAHI, threats) | 4 ML (Prophet, LightGBM, IForest, KMeans) |
-| **Dados de entrada** | Vídeo em tempo real (câmeras) | Incidentes ITSM (CSV/Oracle/BQ) |
-| **Tools de controle** | start/stop/config modelos | load/query/predict/detect/segment |
-| **Tools de análise** | Gemini Vision (describe_scene) | Pandas + SHAP (explainability) |
-| **Persistência** | JSONL eventos + snapshots JPEG | DataFrame + modelos .joblib |
-| **Interface** | ADK Web UI | Dashboard custom premium |
-| **GPU** | Opcional (YOLO) | **Não necessária** (CPU only) |
+| Aspecto                        | **Matrix Vision Agent** (Arq. 5) | **AIOps Locaweb Agent**             |
+| ------------------------------ | -------------------------------------- | ----------------------------------------- |
+| **Domínio**             | Visão computacional                   | Operações de TI (ITSM)                  |
+| **Agente**               | ADK + Gemini 2.0 Flash                 | ADK + Gemini 3.5 Flash Lite               |
+| **Modelos orquestrados** | 4 YOLO (seg, bbox, SAHI, threats)      | 4 ML (Prophet, LightGBM, IForest, KMeans) |
+| **Dados de entrada**     | Vídeo em tempo real (câmeras)        | Incidentes ITSM (CSV/Oracle/BQ)           |
+| **Tools de controle**    | start/stop/config modelos              | load/query/predict/detect/segment         |
+| **Tools de análise**    | Gemini Vision (describe_scene)         | Pandas + SHAP (explainability)            |
+| **Persistência**        | JSONL eventos + snapshots JPEG         | DataFrame + modelos .joblib               |
+| **Interface**            | ADK Web UI                             | Dashboard custom premium                  |
+| **GPU**                  | Opcional (YOLO)                        | **Não necessária** (CPU only)     |
 
 ---
 
@@ -176,11 +203,11 @@ O pipeline implementa o **padrão Strategy** (mesmo padrão do sub-pacote `camer
 
 ### Conectores (`data/connectors.py`)
 
-| Conector | Classe | Tecnologia | Quando usar |
-|----------|--------|-----------|-------------|
-| **CSV/XLSX** | `CSVConnector` | `pandas` + `openpyxl` | Dataset local fornecido pela Locaweb |
-| **Oracle** | `OracleConnector` | `oracledb` (thin mode) | Integração direta com ITSM Oracle |
-| **BigQuery** | `BigQueryConnector` | `google-cloud-bigquery` | Dados na nuvem GCP |
+| Conector           | Classe                | Tecnologia                | Quando usar                          |
+| ------------------ | --------------------- | ------------------------- | ------------------------------------ |
+| **CSV/XLSX** | `CSVConnector`      | `pandas` + `openpyxl` | Dataset local fornecido pela Locaweb |
+| **Oracle**   | `OracleConnector`   | `oracledb` (thin mode)  | Integração direta com ITSM Oracle  |
+| **BigQuery** | `BigQueryConnector` | `google-cloud-bigquery` | Dados na nuvem GCP                   |
 
 O **thin mode** do `oracledb` é fundamental — não requer instalação do Oracle Instant Client no servidor, eliminando dependências nativas pesadas.
 
@@ -208,47 +235,47 @@ A engenharia de features transforma o DataFrame limpo em **18+ variáveis numér
 
 ### Features Temporais
 
-| Feature | Tipo | Descrição | Relevância |
-|---------|------|-----------|-----------|
-| `hora_abertura` | int (0-23) | Hora do dia em que o incidente foi aberto | Padrão diário: picos em horário comercial |
-| `dia_semana` | int (0-6) | Dia da semana (0=Segunda, 6=Domingo) | Sazonalidade semanal |
-| `mes` | int (1-12) | Mês do ano | Sazonalidade anual |
-| `dia_mes` | int (1-31) | Dia do mês | Padrões de início/fim de mês |
-| `semana_ano` | int (1-53) | Semana do ano ISO 8601 | Padrões trimestrais |
-| `is_weekend` | binary | Se é sábado ou domingo | Equipe reduzida → maior risco |
-| `is_business_hours` | binary | Se foi aberto entre 8h e 18h | Horário fora → resolução mais lenta |
-| `data_abertura` | date | Data (sem hora) para agregação diária | Chave de join para rolling features |
+| Feature               | Tipo       | Descrição                               | Relevância                                  |
+| --------------------- | ---------- | ----------------------------------------- | -------------------------------------------- |
+| `hora_abertura`     | int (0-23) | Hora do dia em que o incidente foi aberto | Padrão diário: picos em horário comercial |
+| `dia_semana`        | int (0-6)  | Dia da semana (0=Segunda, 6=Domingo)      | Sazonalidade semanal                         |
+| `mes`               | int (1-12) | Mês do ano                               | Sazonalidade anual                           |
+| `dia_mes`           | int (1-31) | Dia do mês                               | Padrões de início/fim de mês              |
+| `semana_ano`        | int (1-53) | Semana do ano ISO 8601                    | Padrões trimestrais                         |
+| `is_weekend`        | binary     | Se é sábado ou domingo                  | Equipe reduzida → maior risco               |
+| `is_business_hours` | binary     | Se foi aberto entre 8h e 18h              | Horário fora → resolução mais lenta      |
+| `data_abertura`     | date       | Data (sem hora) para agregação diária  | Chave de join para rolling features          |
 
 ### Features de SLA
 
-| Feature | Tipo | Fórmula | Relevância |
-|---------|------|---------|-----------|
-| `duracao_horas` | float | `duracao / 3600` | Duração humanamente legível |
-| `sla_limit_horas` | float | Mapa por prioridade (P1=4h, P2=4h, ...) | Limite contratual |
-| `sla_ratio` | float | `duracao_horas / sla_limit_horas` | **>1.0 = OLA violado** — feature mais importante |
-| `sla_violado_calc` | binary | `sla_ratio > 1.0` | Target para o modelo OLA Risk |
+| Feature              | Tipo   | Fórmula                                | Relevância                                             |
+| -------------------- | ------ | --------------------------------------- | ------------------------------------------------------- |
+| `duracao_horas`    | float  | `duracao / 3600`                      | Duração humanamente legível                          |
+| `sla_limit_horas`  | float  | Mapa por prioridade (P1=4h, P2=4h, ...) | Limite contratual                                       |
+| `sla_ratio`        | float  | `duracao_horas / sla_limit_horas`     | **>1.0 = OLA violado** — feature mais importante |
+| `sla_violado_calc` | binary | `sla_ratio > 1.0`                     | Target para o modelo OLA Risk                           |
 
 ### Features Categóricas
 
-| Feature | Tipo | Descrição | Relevância |
-|---------|------|-----------|-----------|
-| `is_monitoramento` | binary | Se aberto por "Monitoramento" | Maioria dos "Sem Intervenção" são monitoramento |
-| `is_child_incident` | binary | Se tem incidente pai preenchido | Filhos não entram no KPI |
-| `is_sem_intervencao` | binary | Se status = "Sem Intervenção" | Não entra no KPI |
-| `categoria_encoded` | int | Label Encoding da categoria | Feature categórica para ML |
-| `produto_encoded` | int | Label Encoding do produto | Feature categórica para ML |
-| `grupo_designado_encoded` | int | Label Encoding do grupo | **Grupos específicos têm mais violações** |
+| Feature                     | Tipo   | Descrição                     | Relevância                                         |
+| --------------------------- | ------ | ------------------------------- | --------------------------------------------------- |
+| `is_monitoramento`        | binary | Se aberto por "Monitoramento"   | Maioria dos "Sem Intervenção" são monitoramento  |
+| `is_child_incident`       | binary | Se tem incidente pai preenchido | Filhos não entram no KPI                           |
+| `is_sem_intervencao`      | binary | Se status = "Sem Intervenção" | Não entra no KPI                                   |
+| `categoria_encoded`       | int    | Label Encoding da categoria     | Feature categórica para ML                         |
+| `produto_encoded`         | int    | Label Encoding do produto       | Feature categórica para ML                         |
+| `grupo_designado_encoded` | int    | Label Encoding do grupo         | **Grupos específicos têm mais violações** |
 
 ### Features de Séries Temporais (Rolling)
 
-| Feature | Tipo | Janela | Relevância |
-|---------|------|--------|-----------|
-| `daily_count` | int | — | Volume bruto do dia |
-| `rolling_7d_count` | float | 7 dias | **Tendência de curto prazo** — detecta rampas |
-| `rolling_30d_count` | float | 30 dias | Tendência de médio prazo |
-| `lag_1d_count` | int | D-1 | Volume do dia anterior (autocorrelação) |
-| `lag_7d_count` | int | D-7 | Volume da mesma dia da semana anterior |
-| `trend_7d` | float | 7 dias | **Slope da regressão linear** — positivo = crescendo |
+| Feature               | Tipo  | Janela  | Relevância                                                  |
+| --------------------- | ----- | ------- | ------------------------------------------------------------ |
+| `daily_count`       | int   | —      | Volume bruto do dia                                          |
+| `rolling_7d_count`  | float | 7 dias  | **Tendência de curto prazo** — detecta rampas        |
+| `rolling_30d_count` | float | 30 dias | Tendência de médio prazo                                   |
+| `lag_1d_count`      | int   | D-1     | Volume do dia anterior (autocorrelação)                    |
+| `lag_7d_count`      | int   | D-7     | Volume da mesma dia da semana anterior                       |
+| `trend_7d`          | float | 7 dias  | **Slope da regressão linear** — positivo = crescendo |
 
 A `trend_7d` é calculada via regressão linear simples nos últimos 7 pontos:
 
@@ -321,13 +348,9 @@ Prevê o **volume diário de incidentes** para os próximos 1 a 30 dias (D+1 a D
 O **Prophet** (Meta/Facebook, 2017) foi projetado especificamente para séries temporais de negócio e se destaca por:
 
 1. **Captura automática de múltiplas sazonalidades**: Decompõe a série em tendência + sazonalidade diária + semanal + mensal + anual usando séries de Fourier. Incidentes de TI têm padrões claros em todas essas escalas (mais incidentes em dias úteis, menos nos feriados, picos em deploys mensais).
-
 2. **Robustez a dados ausentes e outliers**: Diferente de ARIMA/SARIMA que exigem séries contínuas e estacionárias, Prophet trata gaps e outliers nativamente. Em dados ITSM, dias sem registro são comuns.
-
 3. **Changepoint detection**: Identifica automaticamente mudanças de tendência (ex: adoção de novo sistema de monitoramento que duplicou o volume de alertas).
-
 4. **Interpretabilidade**: Cada componente (tendência, sazonalidade) pode ser visualizado separadamente, facilitando a explicação ao operador.
-
 5. **Performance**: Treinamento em ~10s para 122K rows, inferência em ~50ms.
 
 ### Por que LightGBM no ensemble?
@@ -337,6 +360,7 @@ O **LightGBM** (Microsoft, 2017) complementa o Prophet ao capturar **interaçõe
 - "Quando o volume de incidentes de monitoramento aumenta (+30%) E é segunda-feira E a categoria é 'Disco I/O', o volume total do dia seguinte sobe 2x" — esse tipo de interação condicional é capturado pelas árvores de decisão.
 
 O LightGBM foi escolhido sobre XGBoost por:
+
 - **Histogram-based splitting**: 3-5x mais rápido no treinamento
 - **Leaf-wise growth**: Melhor acurácia com menos árvores
 - **Suporte nativo a features categóricas**: Não precisa de one-hot encoding
@@ -345,18 +369,19 @@ O LightGBM foi escolhido sobre XGBoost por:
 ### Peso do ensemble (60/40)
 
 Prophet recebe peso maior (0.6) porque:
+
 - A sazonalidade é o fator dominante em dados ITSM (r² > 0.7 nos testes)
 - LightGBM corrige o viés residual (~5-10% de melhoria no MAE)
 
 ### Alternativas descartadas
 
-| Modelo | Motivo da rejeição |
-|--------|-------------------|
-| **ARIMA/SARIMA** | Lento para ajustar automaticamente com 122K rows; exige estacionariedade manual; difícil de capturar múltiplas sazonalidades |
-| **LSTM** | Overkill para séries temporais univariadas; requer GPU para ser eficiente; difícil de interpretar |
-| **Transformer (TimesFM, Chronos)** | Modelos pesados (>1GB); latência alta para chat conversacional; complexidade desnecessária |
-| **XGBoost** | Similar ao LightGBM mas 3-5x mais lento no treinamento; sem suporte nativo a categóricos |
-| **Holt-Winters** | Limitado a uma única sazonalidade; sem suporte a regressores externos |
+| Modelo                                   | Motivo da rejeição                                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **ARIMA/SARIMA**                   | Lento para ajustar automaticamente com 122K rows; exige estacionariedade manual; difícil de capturar múltiplas sazonalidades |
+| **LSTM**                           | Overkill para séries temporais univariadas; requer GPU para ser eficiente; difícil de interpretar                            |
+| **Transformer (TimesFM, Chronos)** | Modelos pesados (>1GB); latência alta para chat conversacional; complexidade desnecessária                                   |
+| **XGBoost**                        | Similar ao LightGBM mas 3-5x mais lento no treinamento; sem suporte nativo a categóricos                                      |
+| **Holt-Winters**                   | Limitado a uma única sazonalidade; sem suporte a regressores externos                                                         |
 
 ---
 
@@ -434,13 +459,9 @@ Classifica se um incidente tem **risco de violar o OLA** (Operational Level Agre
 ### Por que LightGBM Classifier?
 
 1. **Performance em dados tabulares**: Gradient Boosting é consistentemente o melhor algoritmo para classificação com features mistas (numéricas + categóricas) em dados tabulares. Diversos benchmarks e competições Kaggle confirmam isso.
-
 2. **Tratamento de desbalanceamento**: O parâmetro `is_unbalance=True` ajusta automaticamente os pesos das classes. Em dados ITSM, violações de OLA são minoria (~5-15%), tornando o desbalanceamento um fator crítico.
-
 3. **Feature importance nativa**: LightGBM calcula importância por ganho (gain) e frequência (split), permitindo entender quais features mais influenciam a violação.
-
 4. **Integração com SHAP**: O `TreeExplainer` do SHAP é otimizado para modelos baseados em árvores, gerando explicações em tempo real (~10ms) — essencial para um chat conversacional.
-
 5. **Inferência ultrarrápida**: ~2ms por incidente, permitindo classificar centenas de incidentes em tempo real.
 
 ### SHAP — Explicabilidade
@@ -458,6 +479,7 @@ Onde:
 **Exemplo de output SHAP**:
 
 > O modelo prevê **78% de chance de violação** porque:
+>
 > - 🔴 `hora_abertura=23` → **aumenta risco em 18pp** (equipe noturna reduzida)
 > - 🔴 `is_weekend=1` → **aumenta risco em 12pp** (SLAs mais lentos no fim de semana)
 > - 🟠 `grupo=Team14` → **aumenta risco em 9pp** (histórico de 40% de violação)
@@ -465,22 +487,22 @@ Onde:
 
 ### Regras de classificação de risco
 
-| Probabilidade | Nível | Emoji | Ação sugerida |
-|--------------|-------|-------|--------------|
-| ≥ 0.75 | ALTO | 🔴 | Escalonar imediatamente |
-| ≥ 0.50 | MÉDIO | 🟠 | Monitorar de perto |
-| ≥ 0.25 | BAIXO | 🟡 | Acompanhar normalmente |
-| < 0.25 | MÍNIMO | 🟢 | Sem ação adicional |
+| Probabilidade | Nível  | Emoji | Ação sugerida         |
+| ------------- | ------- | ----- | ----------------------- |
+| ≥ 0.75       | ALTO    | 🔴    | Escalonar imediatamente |
+| ≥ 0.50       | MÉDIO  | 🟠    | Monitorar de perto      |
+| ≥ 0.25       | BAIXO   | 🟡    | Acompanhar normalmente  |
+| < 0.25        | MÍNIMO | 🟢    | Sem ação adicional    |
 
 ### Alternativas descartadas
 
-| Modelo | Motivo da rejeição |
-|--------|-------------------|
-| **Logistic Regression** | Não captura interações não-lineares (ex: hora + grupo + prioridade) |
-| **Random Forest** | Mais lento, sem suporte nativo a categorias, SHAP mais caro computacionalmente |
+| Modelo                         | Motivo da rejeição                                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| **Logistic Regression**  | Não captura interações não-lineares (ex: hora + grupo + prioridade)                                    |
+| **Random Forest**        | Mais lento, sem suporte nativo a categorias, SHAP mais caro computacionalmente                             |
 | **Neural Network (MLP)** | Difícil de explicar (SHAP = KernelSHAP, ~100x mais lento); overkill para classificação binária tabular |
-| **SVM** | Não retorna probabilidades diretamente; lento para 122K rows; sem explicabilidade nativa |
-| **XGBoost** | Similar ao LightGBM mas sem suporte nativo a categóricos e treinamento mais lento |
+| **SVM**                  | Não retorna probabilidades diretamente; lento para 122K rows; sem explicabilidade nativa                  |
+| **XGBoost**              | Similar ao LightGBM mas sem suporte nativo a categóricos e treinamento mais lento                         |
 
 ---
 
@@ -567,36 +589,32 @@ Detecta **dias com comportamento operacional atípico** — picos de volume, val
 ### Por que Isolation Forest?
 
 1. **Unsupervised**: Não temos labels de "dia anômalo" no dataset. O Isolation Forest não precisa de labels — ele aprende a distribuição normal e marca o que foge dela.
-
 2. **Princípio elegante**: Em vez de modelar o que é "normal" (como LOF ou Autoencoders), o IForest pergunta: "quão fácil é separar este ponto dos demais?" Pontos anômalos são separados com poucos splits; pontos normais exigem muitos.
-
 3. **Eficiência temporal**: Complexidade O(n × log(n)) — treina em ~2s para 122K rows. Inferência em ~1ms.
-
 4. **Robustez a alta dimensionalidade**: Funciona bem com 9 features sem necessidade de redução de dimensionalidade (diferente do LOF que sofre com a "maldição da dimensionalidade").
-
 5. **Sensibilidade configurável**: O parâmetro `contamination` (default 5%) permite ajustar quantos dias serão marcados como anômalos. Em operações ITSM, ~3-7% dos dias são atípicos.
 
 ### Classificação pós-detecção
 
 Diferente de outros detectores que apenas dizem "é anomalia", nosso sistema **classifica o tipo** baseado no contexto:
 
-| Tipo | Condição | Exemplo prático |
-|------|----------|----------------|
-| `pico_volume` | Volume > 2× a média | Deploy que gerou cascata de alertas |
-| `vale_volume` | Volume < 30% da média | Sistema de monitoramento offline |
-| `duracao_atipica` | Duração média > 2× normal | Equipe indisponível (feriado) |
-| `concentracao_criticos` | % P1+P2 > 50% | Incidente major em produção |
-| `padrao_atipico` | Nenhum dos acima | Combinação incomum de fatores |
+| Tipo                      | Condição                    | Exemplo prático                    |
+| ------------------------- | ----------------------------- | ----------------------------------- |
+| `pico_volume`           | Volume > 2× a média         | Deploy que gerou cascata de alertas |
+| `vale_volume`           | Volume < 30% da média        | Sistema de monitoramento offline    |
+| `duracao_atipica`       | Duração média > 2× normal | Equipe indisponível (feriado)      |
+| `concentracao_criticos` | % P1+P2 > 50%                 | Incidente major em produção       |
+| `padrao_atipico`        | Nenhum dos acima              | Combinação incomum de fatores     |
 
 ### Alternativas descartadas
 
-| Modelo | Motivo da rejeição |
-|--------|-------------------|
-| **LOF (Local Outlier Factor)** | Mais lento (O(n²)); sensível à escala; funciona mal em alta dimensionalidade |
-| **Autoencoder** | Requer tuning de arquitetura; precisa de GPU para ser eficiente; difícil de explicar reconstrução |
-| **DBSCAN** | Design para clustering, não detecção de anomalias; sensível aos parâmetros `eps` e `min_samples` |
-| **One-Class SVM** | O(n²×d) no treinamento; inviável para 122K rows; difícil de paralelizar |
-| **Statistical (Z-score)** | Assume distribuição normal; não captura interações multivariadas |
+| Modelo                               | Motivo da rejeição                                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **LOF (Local Outlier Factor)** | Mais lento (O(n²)); sensível à escala; funciona mal em alta dimensionalidade                          |
+| **Autoencoder**                | Requer tuning de arquitetura; precisa de GPU para ser eficiente; difícil de explicar reconstrução     |
+| **DBSCAN**                     | Design para clustering, não detecção de anomalias; sensível aos parâmetros`eps` e `min_samples` |
+| **One-Class SVM**              | O(n²×d) no treinamento; inviável para 122K rows; difícil de paralelizar                              |
+| **Statistical (Z-score)**      | Assume distribuição normal; não captura interações multivariadas                                    |
 
 ---
 
@@ -706,44 +724,38 @@ Agrupa incidentes similares em **clusters comportamentais**, revelando padrões 
 ### Por que K-Means?
 
 1. **Interpretabilidade**: Clusters K-Means são definidos por centroids — pontos médios no espaço de features. Isso permite explicar cada cluster como "o incidente médio deste grupo tem prioridade 3.2, duração de 2.1h e 70% são de monitoramento".
-
 2. **Escalabilidade**: O(n × K × d × I) onde n=registros, K=clusters, d=features, I=iterações. Para 20K amostras com 8 dimensões PCA e K=4, converge em segundos.
-
 3. **Reprodutibilidade**: Com `random_state=42` e `n_init=10`, os resultados são determinísticos — essencial para um relatório acadêmico.
-
 4. **Compatibilidade com PCA**: K-Means assume clusters esféricos, que é exatamente o que o PCA produz ao projetar em componentes ortogonais.
 
 ### PCA — Por que reduzir dimensionalidade?
 
 1. **Maldição da dimensionalidade**: Com 12 features, a distância euclidiana perde significado (todas as distâncias convergem). PCA concentra a variância nos primeiros componentes.
-
 2. **Remoção de multicolinearidade**: `hora_abertura` e `is_business_hours` são correlacionadas. PCA as combina em componentes independentes.
-
 3. **Visualização**: Os 2 primeiros componentes permitem plotar um scatter 2D dos clusters.
-
 4. **Critério 95%**: Retemos componentes suficientes para explicar 95% da variância, tipicamente 6-8 de 12 features originais.
 
 ### Auto-naming de clusters
 
 O sistema atribui **nomes descritivos** automaticamente baseado nas médias das features:
 
-| Condição | Nome sugerido | Exemplo real |
-|----------|--------------|-------------|
-| `monitoramento > 70%` | "Alertas de Monitoramento" | Alertas automáticos do Zabbix |
-| `prioridade ≤ 2` e `duração > 4h` | "Incidentes Críticos de Infra" | Queda de servidor de produção |
-| `sem_intervencao > 50%` | "Auto-resolvidos" | Alertas que se resolvem |
-| `prioridade ≥ 4` | "Baixa Prioridade" | Solicitações de serviço |
-| `duração > 12h` | "Longa Duração" | Incidentes complexos multi-equipe |
+| Condição                               | Nome sugerido                   | Exemplo real                      |
+| ---------------------------------------- | ------------------------------- | --------------------------------- |
+| `monitoramento > 70%`                  | "Alertas de Monitoramento"      | Alertas automáticos do Zabbix    |
+| `prioridade ≤ 2` e `duração > 4h` | "Incidentes Críticos de Infra" | Queda de servidor de produção   |
+| `sem_intervencao > 50%`                | "Auto-resolvidos"               | Alertas que se resolvem           |
+| `prioridade ≥ 4`                      | "Baixa Prioridade"              | Solicitações de serviço        |
+| `duração > 12h`                      | "Longa Duração"               | Incidentes complexos multi-equipe |
 
 ### Alternativas descartadas
 
-| Modelo | Motivo da rejeição |
-|--------|-------------------|
-| **HDBSCAN** | Melhor para clusters de shapes irregulares, mas difícil de explicar ao operador; requer tuning de `min_cluster_size` |
-| **Gaussian Mixture (GMM)** | Mais flexível (clusters elípticos), mas tende a overfit com muitas features; BIC/AIC instável |
-| **Spectral Clustering** | O(n³) — inviável para 20K+ amostras; difícil de interpretar |
-| **Hierarchical (Agglomerativo)** | O(n²) em memória; dendrograma difícil de cortar automaticamente |
-| **DBSCAN** | Sensível a `eps` e `min_samples`; não atribui label a pontos de "ruído" |
+| Modelo                                 | Motivo da rejeição                                                                                                   |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **HDBSCAN**                      | Melhor para clusters de shapes irregulares, mas difícil de explicar ao operador; requer tuning de`min_cluster_size` |
+| **Gaussian Mixture (GMM)**       | Mais flexível (clusters elípticos), mas tende a overfit com muitas features; BIC/AIC instável                       |
+| **Spectral Clustering**          | O(n³) — inviável para 20K+ amostras; difícil de interpretar                                                        |
+| **Hierarchical (Agglomerativo)** | O(n²) em memória; dendrograma difícil de cortar automaticamente                                                     |
+| **DBSCAN**                       | Sensível a`eps` e `min_samples`; não atribui label a pontos de "ruído"                                          |
 
 ---
 
@@ -751,7 +763,7 @@ O sistema atribui **nomes descritivos** automaticamente baseado nas médias das 
 
 ### Tecnologia
 
-O agente usa o **Google ADK** (Agent Development Kit) — o mesmo framework do Vision Agent no Matrix Vision — integrado com o **Gemini 3.1 Flash Lite** via Vertex AI.
+O agente usa o **Google ADK** (Agent Development Kit) — o mesmo framework do Vision Agent no Matrix Vision — integrado com o **Gemini 3.5 Flash Lite** via Vertex AI.
 
 ### Como funciona
 
@@ -762,7 +774,7 @@ O agente usa o **Google ADK** (Agent Development Kit) — o mesmo framework do V
  ADK Runner recebe a mensagem
     │
     ▼
- Gemini 3.1 Flash Lite analisa a intent e decide:
+ Gemini 3.5 Flash Lite analisa a intent e decide:
     "Preciso chamar a tool predict_ola_risk"
     │
     ▼
@@ -781,6 +793,7 @@ O agente usa o **Google ADK** (Agent Development Kit) — o mesmo framework do V
 ### System Prompt
 
 O system prompt contém:
+
 - **Persona**: Consultor AIOps Sênior
 - **Contexto**: Regras completas de SLA/OLA (P1=4h, P2=4h, P3=12h, etc.)
 - **Metas KPI**: Tabelas de atingimento (150%, 125%, 100%, etc.)
@@ -789,21 +802,21 @@ O system prompt contém:
 
 ### 13 FunctionTools registradas
 
-| # | Tool | Modelo usado | Descrição |
-|---|------|-------------|-----------|
-| 1 | `load_dataset` | — | Carrega dados e treina todos os 4 modelos |
-| 2 | `query_incidents` | — | Filtra incidentes por critérios |
-| 3 | `get_data_summary` | — | Resumo estatístico do dataset |
-| 4 | `predict_volume` | Prophet + LightGBM | Previsão D+1 a D+30 |
-| 5 | `forecast_trend` | Prophet | Tendência por categoria/grupo |
-| 6 | `predict_ola_risk` | LightGBM Classifier | Risco de violação OLA |
-| 7 | `ola_dashboard` | LightGBM | Dashboard de risco consolidado |
-| 8 | `detect_anomalies` | Isolation Forest | Anomalias no período |
-| 9 | `anomaly_report` | Isolation Forest | Relatório completo de anomalias |
-| 10 | `segment_incidents` | K-Means + PCA | Agrupa incidentes em clusters |
-| 11 | `cluster_profile` | K-Means | Perfil detalhado de um cluster |
-| 12 | `calculate_kpi` | Regras diretas | KPIs com atingimento de meta |
-| 13 | `kpi_trend` | Cálculo direto | Evolução mensal dos KPIs |
+| #  | Tool                  | Modelo usado        | Descrição                               |
+| -- | --------------------- | ------------------- | ----------------------------------------- |
+| 1  | `load_dataset`      | —                  | Carrega dados e treina todos os 4 modelos |
+| 2  | `query_incidents`   | —                  | Filtra incidentes por critérios          |
+| 3  | `get_data_summary`  | —                  | Resumo estatístico do dataset            |
+| 4  | `predict_volume`    | Prophet + LightGBM  | Previsão D+1 a D+30                      |
+| 5  | `forecast_trend`    | Prophet             | Tendência por categoria/grupo            |
+| 6  | `predict_ola_risk`  | LightGBM Classifier | Risco de violação OLA                   |
+| 7  | `ola_dashboard`     | LightGBM            | Dashboard de risco consolidado            |
+| 8  | `detect_anomalies`  | Isolation Forest    | Anomalias no período                     |
+| 9  | `anomaly_report`    | Isolation Forest    | Relatório completo de anomalias          |
+| 10 | `segment_incidents` | K-Means + PCA       | Agrupa incidentes em clusters             |
+| 11 | `cluster_profile`   | K-Means             | Perfil detalhado de um cluster            |
+| 12 | `calculate_kpi`     | Regras diretas      | KPIs com atingimento de meta              |
+| 13 | `kpi_trend`         | Cálculo direto     | Evolução mensal dos KPIs                |
 
 ---
 
@@ -821,16 +834,16 @@ Dashboard premium com **dark theme + glassmorphism**, construído com HTML/CSS/J
 
 ### Endpoints REST
 
-| Método | Endpoint | Descrição |
-|--------|----------|-----------|
-| `GET` | `/` | Serve o dashboard HTML |
-| `POST` | `/api/chat` | Envio de mensagem ao agente |
-| `GET` | `/api/health` | Health check |
-| `GET` | `/api/data/summary` | Resumo dos dados |
-| `GET` | `/api/data/load` | Carrega dataset e treina modelos |
-| `GET` | `/api/kpi` | KPIs calculados |
-| `GET` | `/api/forecast/{horizon}` | Previsão de volume |
-| `GET` | `/api/anomalies/{period}` | Anomalias detectadas |
+| Método  | Endpoint                    | Descrição                      |
+| -------- | --------------------------- | -------------------------------- |
+| `GET`  | `/`                       | Serve o dashboard HTML           |
+| `POST` | `/api/chat`               | Envio de mensagem ao agente      |
+| `GET`  | `/api/health`             | Health check                     |
+| `GET`  | `/api/data/summary`       | Resumo dos dados                 |
+| `GET`  | `/api/data/load`          | Carrega dataset e treina modelos |
+| `GET`  | `/api/kpi`                | KPIs calculados                  |
+| `GET`  | `/api/forecast/{horizon}` | Previsão de volume              |
+| `GET`  | `/api/anomalies/{period}` | Anomalias detectadas             |
 
 ---
 
@@ -840,13 +853,13 @@ Extraídas do **Dicionário de Dados v2** fornecido pela Locaweb e implementadas
 
 ### Tempo máximo de resolução (SLA)
 
-| Prioridade | Tempo limite | Campo no dataset |
-|-----------|-------------|-----------------|
-| 1 - Crítica | **4 horas** | `duracao` (segundos) |
-| 2 - Alta | **4 horas** | `duracao` |
-| 3 - Média | **12 horas** | `duracao` |
-| 4 - Baixa | **24 horas** | `duracao` |
-| 5 - Muito Baixa | **96 horas** | `duracao` |
+| Prioridade      | Tempo limite       | Campo no dataset       |
+| --------------- | ------------------ | ---------------------- |
+| 1 - Crítica    | **4 horas**  | `duracao` (segundos) |
+| 2 - Alta        | **4 horas**  | `duracao`            |
+| 3 - Média      | **12 horas** | `duracao`            |
+| 4 - Baixa       | **24 horas** | `duracao`            |
+| 5 - Muito Baixa | **96 horas** | `duracao`            |
 
 ### Regras de exclusão do KPI
 
@@ -856,37 +869,37 @@ Extraídas do **Dicionário de Dados v2** fornecido pela Locaweb e implementadas
 
 ### Metas anuais — OLA Violados
 
-| Prioridade | Faixa | Atingimento |
-|-----------|-------|------------|
-| **P2 - Alta** | < 31 | 150% |
-| | 31 a 35 | 125% |
-| | 36 a 39 | **100% (meta)** |
-| | 40 a 45 | 75% |
-| | 46 a 53 | 50% |
-| | > 53 | 0% |
-| **P3 - Média** | < 201 | 150% |
-| | 201 a 230 | 125% |
-| | 231 a 263 | **100% (meta)** |
-| | 264 a 290 | 75% |
-| | 291 a 320 | 50% |
-| | > 320 | 0% |
+| Prioridade            | Faixa     | Atingimento           |
+| --------------------- | --------- | --------------------- |
+| **P2 - Alta**   | < 31      | 150%                  |
+|                       | 31 a 35   | 125%                  |
+|                       | 36 a 39   | **100% (meta)** |
+|                       | 40 a 45   | 75%                   |
+|                       | 46 a 53   | 50%                   |
+|                       | > 53      | 0%                    |
+| **P3 - Média** | < 201     | 150%                  |
+|                       | 201 a 230 | 125%                  |
+|                       | 231 a 263 | **100% (meta)** |
+|                       | 264 a 290 | 75%                   |
+|                       | 291 a 320 | 50%                   |
+|                       | > 320     | 0%                    |
 
 ### Metas anuais — Volume Total
 
-| Prioridade | Faixa | Atingimento |
-|-----------|-------|------------|
-| **P2 - Alta** | < 4.585 | 150% |
-| | 4.585 a 5.388 | 125% |
-| | 5.389 a 6.168 | **100% (meta)** |
-| | 6.169 a 6.252 | 75% |
-| | 6.253 a 6.336 | 50% |
-| | > 6.336 | 0% |
-| **P3 - Média** | < 19.489 | 150% |
-| | 19.489 a 22.116 | 125% |
-| | 22.117 a 22.524 | **100% (meta)** |
-| | 22.525 a 23.892 | 75% |
-| | 23.893 a 24.276 | 50% |
-| | > 24.276 | 0% |
+| Prioridade            | Faixa           | Atingimento           |
+| --------------------- | --------------- | --------------------- |
+| **P2 - Alta**   | < 4.585         | 150%                  |
+|                       | 4.585 a 5.388   | 125%                  |
+|                       | 5.389 a 6.168   | **100% (meta)** |
+|                       | 6.169 a 6.252   | 75%                   |
+|                       | 6.253 a 6.336   | 50%                   |
+|                       | > 6.336         | 0%                    |
+| **P3 - Média** | < 19.489        | 150%                  |
+|                       | 19.489 a 22.116 | 125%                  |
+|                       | 22.117 a 22.524 | **100% (meta)** |
+|                       | 22.525 a 23.892 | 75%                   |
+|                       | 23.893 a 24.276 | 50%                   |
+|                       | > 24.276        | 0%                    |
 
 ---
 
@@ -965,57 +978,57 @@ Enterprise-Chalenge-Locaweb/
 
 ### Core
 
-| Tecnologia | Versão | Papel | Justificativa |
-|-----------|--------|-------|--------------|
-| **Google ADK** | ≥1.0.0 | Framework do agente | Padrão Matrix Vision; integra nativamente com Gemini; FunctionTool com docstrings |
-| **Gemini 3.1 Flash Lite** | — | LLM do agente | Rápido (~200ms latência), leve, multimodal, português fluente |
-| **Vertex AI** | ≥1.60.0 | Backend LLM | Managed service; autenticação via service account |
+| Tecnologia                      | Versão  | Papel               | Justificativa                                                                      |
+| ------------------------------- | -------- | ------------------- | ---------------------------------------------------------------------------------- |
+| **Google ADK**            | ≥1.0.0  | Framework do agente | Padrão Matrix Vision; integra nativamente com Gemini; FunctionTool com docstrings |
+| **Gemini 3.5 Flash Lite** | —       | LLM do agente       | Rápido (~200ms latência), leve, multimodal, português fluente                   |
+| **Vertex AI**             | ≥1.60.0 | Backend LLM         | Managed service; autenticação via service account                                |
 
 ### Modelos Preditivos
 
-| Tecnologia | Versão | Papel | Justificativa |
-|-----------|--------|-------|--------------|
-| **Prophet** | ≥1.1.5 | Previsão de séries temporais | Sazonalidade automática; robusto a gaps; API simples |
-| **LightGBM** | ≥4.3.0 | Classificação + regressão | Fastest gradient boosting; categóricos nativos; SHAP integrado |
-| **scikit-learn** | ≥1.4.0 | Anomaly + Clustering + PCA | Isolation Forest, K-Means, StandardScaler — padrão da indústria |
-| **SHAP** | ≥0.44.0 | Explicabilidade | TreeExplainer otimizado para LightGBM; valores de Shapley |
+| Tecnologia             | Versão  | Papel                          | Justificativa                                                      |
+| ---------------------- | -------- | ------------------------------ | ------------------------------------------------------------------ |
+| **Prophet**      | ≥1.1.5  | Previsão de séries temporais | Sazonalidade automática; robusto a gaps; API simples              |
+| **LightGBM**     | ≥4.3.0  | Classificação + regressão   | Fastest gradient boosting; categóricos nativos; SHAP integrado    |
+| **scikit-learn** | ≥1.4.0  | Anomaly + Clustering + PCA     | Isolation Forest, K-Means, StandardScaler — padrão da indústria |
+| **SHAP**         | ≥0.44.0 | Explicabilidade                | TreeExplainer otimizado para LightGBM; valores de Shapley          |
 
 ### Data
 
-| Tecnologia | Versão | Papel | Justificativa |
-|-----------|--------|-------|--------------|
-| **pandas** | ≥2.2.0 | Manipulação de dados | Standard para data science em Python |
-| **NumPy** | ≥1.26.0 | Computação numérica | Backend do pandas e scikit-learn |
-| **openpyxl** | ≥3.1.0 | Leitura de Excel | Engine para `pd.read_excel()` |
-| **joblib** | ≥1.3.0 | Serialização de modelos | Persistência de Prophet, LightGBM, IForest, KMeans |
+| Tecnologia         | Versão  | Papel                     | Justificativa                                       |
+| ------------------ | -------- | ------------------------- | --------------------------------------------------- |
+| **pandas**   | ≥2.2.0  | Manipulação de dados    | Standard para data science em Python                |
+| **NumPy**    | ≥1.26.0 | Computação numérica    | Backend do pandas e scikit-learn                    |
+| **openpyxl** | ≥3.1.0  | Leitura de Excel          | Engine para`pd.read_excel()`                      |
+| **joblib**   | ≥1.3.0  | Serialização de modelos | Persistência de Prophet, LightGBM, IForest, KMeans |
 
 ### Visualização
 
-| Tecnologia | Versão | Papel | Justificativa |
-|-----------|--------|-------|--------------|
-| **matplotlib** | ≥3.8.0 | Gráficos estáticos | Dark theme; output base64 para embedding |
-| **seaborn** | ≥0.13.0 | Gráficos estatísticos | API de alto nível sobre matplotlib |
+| Tecnologia           | Versão  | Papel                   | Justificativa                            |
+| -------------------- | -------- | ----------------------- | ---------------------------------------- |
+| **matplotlib** | ≥3.8.0  | Gráficos estáticos    | Dark theme; output base64 para embedding |
+| **seaborn**    | ≥0.13.0 | Gráficos estatísticos | API de alto nível sobre matplotlib      |
 
 ### Web
 
-| Tecnologia | Versão | Papel | Justificativa |
-|-----------|--------|-------|--------------|
-| **FastAPI** | ≥0.110.0 | Backend HTTP | Async; auto-docs; tipagem Pydantic |
-| **uvicorn** | ≥0.27.0 | ASGI server | Alto desempenho; hot reload em dev |
-| **HTML/CSS/JS** | — | Frontend | Sem dependências; dark glassmorphism; responsivo |
+| Tecnologia            | Versão   | Papel        | Justificativa                                     |
+| --------------------- | --------- | ------------ | ------------------------------------------------- |
+| **FastAPI**     | ≥0.110.0 | Backend HTTP | Async; auto-docs; tipagem Pydantic                |
+| **uvicorn**     | ≥0.27.0  | ASGI server  | Alto desempenho; hot reload em dev                |
+| **HTML/CSS/JS** | —        | Frontend     | Sem dependências; dark glassmorphism; responsivo |
 
 ### Conectores (opcionais)
 
-| Tecnologia | Versão | Papel | Justificativa |
-|-----------|--------|-------|--------------|
-| **oracledb** | ≥2.1.0 | Conector Oracle | Thin mode — sem Oracle Client nativo |
-| **google-cloud-bigquery** | ≥3.17.0 | Conector BigQuery | Integra com ecossistema GCP |
+| Tecnologia                      | Versão  | Papel             | Justificativa                         |
+| ------------------------------- | -------- | ----------------- | ------------------------------------- |
+| **oracledb**              | ≥2.1.0  | Conector Oracle   | Thin mode — sem Oracle Client nativo |
+| **google-cloud-bigquery** | ≥3.17.0 | Conector BigQuery | Integra com ecossistema GCP           |
 
 ### Utilitários
 
-| Tecnologia | Versão | Papel | Justificativa |
-|-----------|--------|-------|--------------|
-| **python-dotenv** | ≥1.0.0 | Variáveis de ambiente | Carrega `.env` para `os.environ` |
+| Tecnologia              | Versão | Papel                  | Justificativa                       |
+| ----------------------- | ------- | ---------------------- | ----------------------------------- |
+| **python-dotenv** | ≥1.0.0 | Variáveis de ambiente | Carrega`.env` para `os.environ` |
 
 ---
 
@@ -1091,7 +1104,7 @@ python main.py adk
 
 ## 🎓 Equipe
 
-**FIAP — Enterprise Challenge 2026/1 — Locaweb**
+**FIAP — Enterprise Challenge 2026 — Locaweb**
 
 ---
 

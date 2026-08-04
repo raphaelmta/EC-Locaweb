@@ -247,7 +247,14 @@ class AnomalyDetector:
             daily["hour_distribution_std"] = hour_std
             daily = daily.reset_index()
 
-        return daily.sort_values("ds").reset_index(drop=True)
+        daily = daily.sort_values("ds").reset_index(drop=True)
+
+        # Descarta o resíduo esparso de 2023-2024. Sem isto o Isolation Forest
+        # aprende que "normal" é a média entre dois regimes e passa a apontar
+        # como anômalos os dias de 2023 com volume 1-3 — que são apenas dados
+        # esparsos, não incidentes operacionais relevantes.
+        from ..data.feature_engineering import trim_to_dense_period
+        return trim_to_dense_period(daily)
 
     @staticmethod
     def _classify_anomaly(row: pd.Series, daily: pd.DataFrame) -> str:

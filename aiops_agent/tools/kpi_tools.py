@@ -10,6 +10,7 @@ import pandas as pd
 from ..data.pipeline import get_cached_data
 from ..data.feature_engineering import build_features
 from ..config import SLA_LIMITS_HOURS, KPI_OLA_TARGETS, KPI_VOLUME_TARGETS
+from ..utils.serialization import error_json, to_json
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +35,7 @@ def calculate_kpi(period: str = "mensal", month: str = "") -> str:
     """
     df = get_cached_data()
     if df is None:
-        return "Dados não carregados. Use 'load_dataset' primeiro."
+        return error_json("Dados não carregados. Use a tool 'load_dataset' primeiro.")
 
     df_feat = build_features(df)
 
@@ -110,7 +111,7 @@ def calculate_kpi(period: str = "mensal", month: str = "") -> str:
         monthly = _monthly_breakdown(kpi_df, month)
         result["detalhamento_mensal"] = monthly
 
-    return str(result)
+    return to_json(result)
 
 
 def kpi_trend(months: int = 6) -> str:
@@ -127,12 +128,12 @@ def kpi_trend(months: int = 6) -> str:
     """
     df = get_cached_data()
     if df is None:
-        return "Dados não carregados. Use 'load_dataset' primeiro."
+        return error_json("Dados não carregados. Use a tool 'load_dataset' primeiro.")
 
     df_feat = build_features(df)
 
     if "aberto" not in df_feat.columns:
-        return "Coluna 'aberto' não disponível."
+        return error_json("Coluna 'aberto' não disponível no dataset.")
 
     kpi_df = df_feat.copy()
     if "entrou_kpi" in kpi_df.columns:
@@ -186,7 +187,7 @@ def kpi_trend(months: int = 6) -> str:
             "tendencia_violacao": viol_trend,
         }
 
-    return str({"titulo": "Tendência de KPIs", "meses_analisados": months, "tendencias": trends})
+    return to_json({"titulo": "Tendência de KPIs", "meses_analisados": months, "tendencias": trends})
 
 
 def _monthly_breakdown(kpi_df: pd.DataFrame, month: str = "") -> dict:

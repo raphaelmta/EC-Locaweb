@@ -1,3 +1,13 @@
+# ── Segredos ────────────────────────────────────
+# NUNCA commitar: service_account.json contém a chave privada do GCP.
+service_account.json
+*service_account*.json
+.env
+.env.local
+secrets/
+*.pem
+*.key
+
 # ── Python ──────────────────────────────────────
 __pycache__/
 *.py[cod]
@@ -5,19 +15,36 @@ __pycache__/
 dist/
 build/
 .venv/
+.venv-*/
 venv/
 env/
 
-# ── Secrets ─────────────────────────────────────
-.env
-service_account.json
-secrets/
+# ── Modelos treinados (regeneráveis) ────────────
+# ~3 MB, mudam a cada treino. Recriados por POST /api/train
+# ou pelo botão "Carregar dados e treinar modelos" na Web UI.
+# data/processed/
+# *.joblib
+# *.pkl
 
-# ── Data ────────────────────────────────────────
-data/raw/
-data/processed/
-*.joblib
-*.pkl
+# ── Dados ───────────────────────────────────────
+# O dataset É versionado (o projeto precisa dele para rodar).
+# Sobem: o XLSX original da Locaweb e o Parquet derivado.
+# data/raw/*
+# !data/raw/incidentes.parquet
+
+# ── Material do curso ───────────────────────────
+# Sobem apenas o dataset e o dicionário de dados. Fora:
+# 182 MB de vídeos de inspiração e 16 MB de templates em branco.
+assesment/Vídeos Inspiração/
+assesment/Videos Inspiração/
+assesment/Templates/
+assesment
+# ── Ferramentas ─────────────────────────────────
+.adk/
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
 
 # ── IDE ─────────────────────────────────────────
 .vscode/
@@ -29,10 +56,12 @@ data/processed/
 .DS_Store
 Thumbs.db
 
-# ── Logs ────────────────────────────────────────
+# ── Logs e temporários ──────────────────────────
 logs/
 *.log
-
-# ── Jupyter ─────────────────────────────────────
-.ipynb_checkpoints/
-assesment/*
+nohup.out
+~$*.pptx
+~$*.xlsx
+EC_Sprint_2_2TSCOA_arqsolucao_AIOps_Locaweb_RHEAL.pptx
+scripts
+docs/KANBAN.md

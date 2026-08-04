@@ -7,6 +7,7 @@ import logging
 from ..data.pipeline import get_cached_data
 from ..data.feature_engineering import build_features, build_daily_series, build_daily_series_by
 from ..models.forecaster import get_forecaster
+from ..utils.serialization import error_json, to_json
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ def predict_volume(horizon: int = 7) -> str:
     """
     forecaster = get_forecaster()
     result = forecaster.predict(horizon=horizon)
-    return str(result)
+    return to_json(result)
 
 
 def forecast_trend(days: int = 30, group_by: str = "") -> str:
@@ -46,7 +47,7 @@ def forecast_trend(days: int = 30, group_by: str = "") -> str:
     """
     df = get_cached_data()
     if df is None:
-        return "Dados não carregados. Use 'load_dataset' primeiro."
+        return error_json("Dados não carregados. Use a tool 'load_dataset' primeiro.")
 
     df_feat = build_features(df)
 
@@ -83,7 +84,7 @@ def forecast_trend(days: int = 30, group_by: str = "") -> str:
             except Exception as e:
                 results[name] = {"erro": str(e)}
 
-        return str({"agrupado_por": group_by, "analises": results})
+        return to_json({"agrupado_por": group_by, "analises": results})
 
     else:
         # Tendência geral
@@ -107,4 +108,4 @@ def forecast_trend(days: int = 30, group_by: str = "") -> str:
                 ),
             }
 
-        return str(result)
+        return to_json(result)
