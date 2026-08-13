@@ -1034,7 +1034,7 @@ Enterprise-Chalenge-Locaweb/
 
 ## 🚀 Quick Start
 
-### 1. Criar Ambiente Virtual
+### 1. Criar Virtual Enviroment
 
 ```bash
 python3 -m venv .venv
