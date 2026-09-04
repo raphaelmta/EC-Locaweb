@@ -108,7 +108,7 @@ os.environ.setdefault("GOOGLE_GENAI_USE_VERTEXAI", "TRUE")
 os.environ.setdefault("GOOGLE_CLOUD_LOCATION", "global")
 
 # ── Model Config ────────────────────────────────────────────────────────────
-MODEL_LLM = "gemini-3.5-flash-lite"  # LLM para o agente
+MODEL_LLM = "gemini-3.8-flash"  # LLM para o agente
 MODEL_DATA_DIR = _PROJECT_ROOT / "data" / "processed"
 MODEL_DATA_DIR.mkdir(parents=True, exist_ok=True)
 

@@ -29,18 +29,18 @@ logger = logging.getLogger(__name__)
 # A API orientada a objetos (Figure + FigureCanvasAgg) não tem estado global.
 matplotlib.style.use("dark_background")
 COLORS = {
-    "primary": "#6C63FF",
-    "secondary": "#FF6584",
-    "accent": "#43E97B",
-    "warning": "#FFB347",
-    "danger": "#FF6B6B",
-    "info": "#4FC3F7",
-    "text": "#E0E0E0",
-    "grid": "#333333",
-    "bg": "#1A1A2E",
-    "surface": "#16213E",
+    "primary": "#7C3AED",
+    "secondary": "#EC4899",
+    "accent": "#10B981",
+    "warning": "#F59E0B",
+    "danger": "#EF4444",
+    "info": "#06B6D4",
+    "text": "#F1F5F9",
+    "grid": "#26293B",
+    "bg": "#141423",
+    "surface": "#1A1B2E",
 }
-CLUSTER_COLORS = ["#6C63FF", "#FF6584", "#43E97B", "#FFB347", "#4FC3F7", "#E040FB", "#FF8A65", "#81C784"]
+CLUSTER_COLORS = ["#7C3AED", "#EC4899", "#10B981", "#F59E0B", "#06B6D4", "#8B5CF6", "#F97316", "#14B8A6"]
 
 
 def plot_forecast(
@@ -234,44 +234,135 @@ def plot_kpi_bars(kpi_data: dict) -> str:
     return _fig_to_base64(fig)
 
 
-def plot_anomalies_timeline(anomalies: list[dict], normal_mean: float, normal_std: float) -> str:
-    """Gera timeline de anomalias detectadas.
+def plot_anomalies_timeline(
+    anomalies: list[dict],
+    normal_mean: float,
+    normal_std: float,
+    timeline: Optional[list[dict]] = None,
+) -> str:
+    """Gera timeline de anomalias operacionais detectadas com contexto temporal contínuo.
+
+    Exibe:
+      1. Curva real do volume diário observado ao longo do tempo (área sombreada).
+      2. Média histórica de referência e faixa esperada de volume (±2σ).
+      3. Pontos anômalos sobre a curva, coloridos por severidade.
+      4. Anotações explicativas com o motivo real (ex: pico, duração atípica, surto P1/P2).
 
     Returns:
         String base64 da imagem PNG.
     """
+    import datetime as _dt
+
+    def _as_date(valor):
+        if isinstance(valor, str):
+            try:
+                return _dt.date.fromisoformat(valor[:10])
+            except Exception:
+                pass
+        return valor
+
     fig = Figure(figsize=(12, 5), facecolor=COLORS["bg"])
     ax = fig.add_subplot()
     ax.set_facecolor(COLORS["surface"])
 
+    # 1. Traço contínuo do histórico diário do período
+    if timeline:
+        dates_t = [_as_date(t["data"]) for t in timeline]
+        volumes_t = [t["volume"] for t in timeline]
+        ax.plot(
+            dates_t, volumes_t,
+            color=COLORS["info"], linewidth=2, alpha=0.9,
+            label="Volume Diário Observado", zorder=3
+        )
+        ax.fill_between(
+            dates_t, volumes_t,
+            alpha=0.15, color=COLORS["info"], zorder=2
+        )
+
+    # 2. Linha de média e faixa de volume esperado
+    if normal_mean > 0:
+        ax.axhline(
+            y=normal_mean, color="#A0A0C0", linestyle="--", alpha=0.7,
+            label=f"Média Esperada: {normal_mean:.0f}/dia", zorder=2
+        )
+        if normal_std > 0:
+            lower_std = max(0, normal_mean - 2 * normal_std)
+            upper_std = normal_mean + 2 * normal_std
+            ax.axhspan(
+                lower_std, upper_std, alpha=0.08, color="#6C63FF",
+                label="Faixa de Volume Esperada (±2σ)", zorder=1
+            )
+
+    # 3. Destaque das anomalias
     if anomalies:
-        dates = [a["data"] for a in anomalies]
-        volumes = [a["volume"] for a in anomalies]
+        dates_a = [_as_date(a["data"]) for a in anomalies]
+        volumes_a = [a["volume"] for a in anomalies]
         severities = [a.get("severidade", "BAIXA") for a in anomalies]
 
         color_map = {
-            "🔴 CRITICA": COLORS["danger"],
-            "🟠 ALTA": COLORS["warning"],
-            "🟡 MEDIA": "#FFD700",
-            "🟢 BAIXA": COLORS["accent"],
+            "🔴 CRITICA": "#FF4444",
+            "🟠 ALTA": "#FF9100",
+            "🟡 MEDIA": "#FFD600",
+            "🟢 BAIXA": "#00E676",
         }
-        colors = [color_map.get(s, COLORS["info"]) for s in severities]
+        colors = [color_map.get(s, "#FF4444") for s in severities]
 
-        ax.scatter(dates, volumes, c=colors, s=80, zorder=5, edgecolors="white", linewidth=0.5)
+        ax.scatter(
+            dates_a, volumes_a, c=colors, s=140, zorder=6,
+            edgecolors="#FFFFFF", linewidth=1.5, label="Anomalia Detectada"
+        )
 
-    # Faixa normal
-    ax.axhline(y=normal_mean, color=COLORS["info"], linestyle="-", alpha=0.5, label=f"Média: {normal_mean:.0f}")
-    ax.axhspan(
-        normal_mean - 2 * normal_std, normal_mean + 2 * normal_std,
-        alpha=0.1, color=COLORS["info"], label="±2σ",
+        # 4. Anotações inteligentes com os motivos reais (explicabilidade)
+        tipo_labels = {
+            "pico_volume": "Pico de Volume",
+            "vale_volume": "Queda Atípica",
+            "duracao_atipica": "Duração Atípica",
+            "concentracao_criticos": "Surto P1/P2",
+            "padrao_atipico": "Padrão Atípico",
+        }
+
+        # Anota até as 5 mais críticas alternando posições para não sobrepor
+        for idx, a in enumerate(anomalies[:5]):
+            adate = _as_date(a["data"])
+            avol = a["volume"]
+            atipo = tipo_labels.get(a.get("tipo"), a.get("tipo", "Anomalia"))
+            acolor = color_map.get(a.get("severidade"), "#FF9100")
+            y_offset = 24 if idx % 2 == 0 else -30
+
+            ax.annotate(
+                f"{atipo}\n({avol} inc.)",
+                xy=(adate, avol),
+                xytext=(0, y_offset),
+                textcoords="offset points",
+                fontsize=7.5,
+                fontweight="600",
+                ha="center",
+                color="#FFFFFF",
+                bbox=dict(boxstyle="round,pad=0.35", fc=COLORS["bg"], ec=acolor, lw=1.2, alpha=0.92),
+                arrowprops=dict(arrowstyle="->", connectionstyle="arc3,rad=0", color=acolor, lw=1.2),
+                zorder=7,
+            )
+    else:
+        ax.text(
+            0.5, 0.90, "✅ Operação Estável: Nenhuma anomalia detectada no período",
+            transform=ax.transAxes, ha="center", va="top", fontsize=9.5, color="#43E97B",
+            bbox=dict(boxstyle="round,pad=0.4", fc=COLORS["surface"], ec="#43E97B", lw=1.2, alpha=0.9),
+            zorder=8
+        )
+
+    ax.set_title(
+        "Detecção de Anomalias Operacionais — Isolation Forest (Volume, Duração e SLAs)",
+        fontsize=13, fontweight="bold", color=COLORS["text"], pad=14
     )
+    ax.set_xlabel("Data", fontsize=10, color=COLORS["text"])
+    ax.set_ylabel("Volume Diário de Incidentes", fontsize=10, color=COLORS["text"])
+    ax.legend(loc="upper right", framealpha=0.4, fontsize=8.5)
+    ax.grid(True, alpha=0.15, color=COLORS["grid"])
+    ax.tick_params(colors=COLORS["text"], labelsize=8.5)
 
-    ax.set_title("Anomalias Detectadas", fontsize=14, fontweight="bold", color=COLORS["text"])
-    ax.set_xlabel("Data", fontsize=11, color=COLORS["text"])
-    ax.set_ylabel("Volume Diário", fontsize=11, color=COLORS["text"])
-    ax.legend(framealpha=0.3, fontsize=9)
-    ax.grid(True, alpha=0.1, color=COLORS["grid"])
-    ax.tick_params(colors=COLORS["text"], labelsize=8, labelrotation=45)
+    ax.xaxis.set_major_locator(mdates.AutoDateLocator(maxticks=10))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    fig.autofmt_xdate(rotation=35, ha="right")
 
     fig.tight_layout()
     return _fig_to_base64(fig)
@@ -281,7 +372,15 @@ def _fig_to_base64(fig: Figure) -> str:
     """Converte Figure matplotlib para string base64 PNG."""
     FigureCanvasAgg(fig)
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=150, bbox_inches="tight")
+    fig.savefig(
+        buf,
+        format="png",
+        dpi=160,
+        bbox_inches="tight",
+        facecolor=COLORS["bg"],
+        edgecolor="none",
+        pad_inches=0.08,
+    )
     buf.seek(0)
     return base64.b64encode(buf.read()).decode("utf-8")
 

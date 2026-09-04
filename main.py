@@ -9,7 +9,15 @@ Modos de execução:
 """
 
 import argparse
+import os
 import sys
+from pathlib import Path
+
+# Se for executado fora do .venv do projeto, re-executa automaticamente com o Python do .venv
+_VENV_PYTHON = Path(__file__).resolve().parent / ".venv" / "bin" / "python"
+if _VENV_PYTHON.exists() and Path(sys.executable).resolve() != _VENV_PYTHON.resolve():
+    os.execv(str(_VENV_PYTHON), [str(_VENV_PYTHON)] + sys.argv)
+
 
 
 def run_web(args):

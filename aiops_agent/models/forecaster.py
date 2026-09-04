@@ -173,42 +173,68 @@ class VolumeForecaster:
         """
         self._load()
 
-        if not self._is_trained or self._prophet_model is None:
+        if not self._is_trained or (self._prophet_model is None and self._lgbm_model is None):
             return {"erro": "Modelo não treinado. Use a tool 'load_dataset' primeiro."}
 
         # ── Prophet prediction ──────────────────────────────────────────
-        future = self._prophet_model.make_future_dataframe(periods=horizon)
-        forecast = self._prophet_model.predict(future)
-        prophet_pred = forecast.tail(horizon)[["ds", "yhat", "yhat_lower", "yhat_upper"]]
+        if self._prophet_model is not None:
+            future = self._prophet_model.make_future_dataframe(periods=horizon)
+            forecast = self._prophet_model.predict(future)
+            prophet_pred = forecast.tail(horizon)[["ds", "yhat", "yhat_lower", "yhat_upper"]]
+            dates = [row["ds"] for _, row in prophet_pred.iterrows()]
+        else:
+            prophet_pred = None
+            last_date = self._last_context.get("last_date")
+            if last_date is None:
+                from ..data.pipeline import get_cached_data
+                df = get_cached_data()
+                if df is not None and "aberto" in df.columns:
+                    last_date = pd.to_datetime(df["aberto"]).max().floor("D")
+                else:
+                    last_date = pd.Timestamp.now().floor("D")
+            dates = [last_date + pd.Timedelta(days=i) for i in range(1, horizon + 1)]
+
+        modelo_str = "Prophet" + (" + LightGBM (ensemble)" if self._lgbm_model else "") if self._prophet_model else "LightGBM"
 
         result = {
             "horizonte_dias": horizon,
             "previsoes": [],
-            "modelo": "Prophet" + (" + LightGBM (ensemble)" if self._lgbm_model else ""),
+            "modelo": modelo_str,
         }
 
-        for _, row in prophet_pred.iterrows():
+        for idx, dt in enumerate(dates):
+            row = prophet_pred.iloc[idx] if prophet_pred is not None else None
+            yhat = float(row["yhat"]) if row is not None else None
+            yhat_lower = float(row["yhat_lower"]) if row is not None else None
+            yhat_upper = float(row["yhat_upper"]) if row is not None else None
+
             day_pred = {
-                "data": row["ds"].strftime("%Y-%m-%d"),
-                "dia_semana": row["ds"].strftime("%A"),
-                "previsao_volume": max(0, round(row["yhat"])),
-                "intervalo_inferior": max(0, round(row["yhat_lower"])),
-                "intervalo_superior": max(0, round(row["yhat_upper"])),
+                "data": dt.strftime("%Y-%m-%d"),
+                "dia_semana": dt.strftime("%A"),
+                "previsao_volume": max(0, round(yhat)) if yhat is not None else 0,
+                "intervalo_inferior": max(0, round(yhat_lower)) if yhat_lower is not None else 0,
+                "intervalo_superior": max(0, round(yhat_upper)) if yhat_upper is not None else 0,
             }
 
-            # Se LightGBM disponível, faz ensemble
+            # Se LightGBM disponível, faz ensemble ou previsão direta
             if self._lgbm_model is not None:
                 try:
-                    lgbm_features = self._build_future_features(row["ds"])
-                    lgbm_pred = self._lgbm_model.predict([lgbm_features])[0]
-                    ensemble = (
-                        PROPHET_WEIGHT * row["yhat"] + LGBM_WEIGHT * lgbm_pred
-                    )
-                    day_pred["previsao_volume"] = max(0, round(ensemble))
-                    day_pred["prophet_puro"] = max(0, round(row["yhat"]))
-                    day_pred["lgbm_puro"] = max(0, round(lgbm_pred))
+                    lgbm_features = self._build_future_features(dt)
+                    lgbm_pred = float(self._lgbm_model.predict([lgbm_features])[0])
+                    if yhat is not None:
+                        ensemble = (
+                            PROPHET_WEIGHT * yhat + LGBM_WEIGHT * lgbm_pred
+                        )
+                        day_pred["previsao_volume"] = max(0, round(ensemble))
+                        day_pred["prophet_puro"] = max(0, round(yhat))
+                        day_pred["lgbm_puro"] = max(0, round(lgbm_pred))
+                    else:
+                        day_pred["previsao_volume"] = max(0, round(lgbm_pred))
+                        day_pred["lgbm_puro"] = max(0, round(lgbm_pred))
+                        day_pred["intervalo_inferior"] = max(0, round(lgbm_pred * 0.85))
+                        day_pred["intervalo_superior"] = max(0, round(lgbm_pred * 1.15))
                 except Exception:
-                    pass  # fallback para Prophet puro
+                    pass
 
             result["previsoes"].append(day_pred)
 
@@ -301,19 +327,26 @@ class VolumeForecaster:
         """Carrega modelos do disco."""
         if not self._is_trained:
             if _MODEL_PATH_PROPHET.exists():
-                self._prophet_model = joblib.load(_MODEL_PATH_PROPHET)
-                self._is_trained = True
+                try:
+                    self._prophet_model = joblib.load(_MODEL_PATH_PROPHET)
+                    self._is_trained = True
+                except Exception as e:
+                    logger.warning("Não foi possível carregar o modelo Prophet do disco: %s", e)
             if _MODEL_PATH_LGBM.exists():
-                data = joblib.load(_MODEL_PATH_LGBM)
-                # Formato antigo persistia só o booster.
-                if isinstance(data, dict) and "model" in data:
-                    self._lgbm_model = data["model"]
-                    self._last_context = data.get("last_context", {})
-                    self._lgbm_features = data.get("features", [])
-                else:
-                    self._lgbm_model = data
-                    self._last_context = {}
-                    self._lgbm_features = []
+                try:
+                    data = joblib.load(_MODEL_PATH_LGBM)
+                    # Formato antigo persistia só o booster.
+                    if isinstance(data, dict) and "model" in data:
+                        self._lgbm_model = data["model"]
+                        self._last_context = data.get("last_context", {})
+                        self._lgbm_features = data.get("features", [])
+                    else:
+                        self._lgbm_model = data
+                        self._last_context = {}
+                        self._lgbm_features = []
+                    self._is_trained = True
+                except Exception as e:
+                    logger.warning("Não foi possível carregar o modelo LightGBM do disco: %s", e)
 
 
 # Singleton

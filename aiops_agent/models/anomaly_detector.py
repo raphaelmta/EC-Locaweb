@@ -176,6 +176,18 @@ class AnomalyDetector:
 
         # Estatísticas
         normal = daily[~daily["is_anomaly"]]
+
+        # Timeline diária completa para contextualizar o gráfico
+        timeline = [
+            {
+                "data": row["ds"].strftime("%Y-%m-%d"),
+                "volume": int(row["daily_count"]),
+                "is_anomaly": bool(row["is_anomaly"]),
+                "score": round(float(row["anomaly_score"]), 4),
+            }
+            for _, row in daily.sort_values("ds").iterrows()
+        ]
+
         result = {
             "periodo": period or "completo",
             "total_dias_analisados": len(daily),
@@ -183,6 +195,7 @@ class AnomalyDetector:
             "media_normal": round(float(normal["daily_count"].mean()), 1) if len(normal) > 0 else 0,
             "desvio_normal": round(float(normal["daily_count"].std()), 1) if len(normal) > 1 else 0,
             "anomalias": sorted(anomaly_list, key=lambda x: x["score"]),
+            "timeline": timeline,
         }
 
         return result

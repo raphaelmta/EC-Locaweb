@@ -89,13 +89,15 @@ def _anomalies(period: str) -> str:
 
     resultado = json.loads(detect_anomalies(period=period))
     anomalias = resultado.get("anomalias", [])
-    if not anomalias:
-        raise ValueError("Nenhuma anomalia detectada no período.")
+    timeline = resultado.get("timeline", [])
+    if not timeline and not anomalias:
+        raise ValueError("Sem dados de telemetria disponíveis para o período.")
 
     return charts.plot_anomalies_timeline(
         anomalies=anomalias,
         normal_mean=float(resultado.get("media_normal") or 0),
         normal_std=float(resultado.get("desvio_normal") or 0),
+        timeline=resultado.get("timeline"),
     )
 
 

@@ -3,193 +3,532 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="AIOps Locaweb — Dashboard inteligente com agente conversacional para análise preditiva de incidentes operacionais">
-    <title>AIOps Locaweb — Dashboard Preditivo</title>
+    <meta name="description" content="AIOps Locaweb — Plataforma inteligente com agente conversacional ReAct e 4 modelos preditivos para operações e sustentação de TI">
+    <title>AIOps Locaweb — Centro de Operações Preditivas</title>
     <link rel="stylesheet" href="/static/styles.css">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
 </head>
 <body>
-    <div class="app-container">
+
+    <!-- ═══ Tela de Autenticação Corporativa (Login Screen) ══════════════ -->
+    <div class="login-overlay" id="loginScreen">
+        <div class="login-backdrop-glow glow-1"></div>
+        <div class="login-backdrop-glow glow-2"></div>
+        <div class="login-card">
+            <!-- Cabeçalho Co-Branded: Logomarca Oficial Locaweb & FIAP -->
+            <div class="login-cobranded-header">
+                <!-- Logomarca Oficial Locaweb -->
+                <div class="cobrand-badge locaweb-badge" title="Locaweb Enterprise">
+                    <svg class="locaweb-brand-svg" viewBox="0 0 200 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logomarca Oficial Locaweb">
+                        <g class="locaweb-symbol-mark">
+                            <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#locawebRedGrad)" filter="drop-shadow(0 3px 8px rgba(230,0,20,0.35))"/>
+                            <path d="M14 24C14 18.5 18.5 14 24 14C29.5 14 34 18.5 34 24C34 29.5 29.5 34 24 34C20.8 34 18 32.5 16.2 30" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+                            <circle cx="24" cy="24" r="3.8" fill="#FFFFFF"/>
+                            <path d="M19 19L29 29" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.5"/>
+                        </g>
+                        <text x="54" y="30" font-family="'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-weight="900" font-size="23" fill="var(--text-primary)" letter-spacing="-0.5px">
+                            loca<tspan fill="#E60014">web</tspan>
+                        </text>
+                        <text x="55" y="41" font-family="'Inter', sans-serif" font-weight="700" font-size="7" fill="var(--text-muted)" letter-spacing="1.2px">
+                            ENTERPRISE SRE
+                        </text>
+                        <defs>
+                            <linearGradient id="locawebRedGrad" x1="2" y1="2" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#FF2438"/>
+                                <stop offset="1" stop-color="#BE0010"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+
+                <div class="cobrand-separator">✕</div>
+
+                <!-- Logomarca Oficial FIAP -->
+                <div class="cobrand-badge fiap-badge" title="FIAP">
+                    <svg class="fiap-brand-svg" viewBox="0 0 160 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logomarca Oficial FIAP">
+                        <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#fiapPinkGrad)" filter="drop-shadow(0 3px 8px rgba(237,20,91,0.35))"/>
+                        <!-- Monograma Geométrico FIAP -->
+                        <path d="M13 14H33M13 23H27M13 32H20" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round"/>
+                        <circle cx="31" cy="32" r="3" fill="#FFFFFF"/>
+                        <!-- Tipografia Oficial FIAP -->
+                        <text x="54" y="30" font-family="'Inter', 'Montserrat', Arial Black, sans-serif" font-weight="900" font-size="24" fill="#ED145B" letter-spacing="1px">
+                            FIAP
+                        </text>
+                        <text x="55" y="41" font-family="'Inter', sans-serif" font-weight="700" font-size="7" fill="var(--text-muted)" letter-spacing="1.1px">
+                            CHALLENGE 2026
+                        </text>
+                        <defs>
+                            <linearGradient id="fiapPinkGrad" x1="2" y1="2" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#ED145B"/>
+                                <stop offset="1" stop-color="#B8003F"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="login-brand-headline">
+                <h1 class="login-title">Centro de Operações Preditivas</h1>
+                <p class="login-subtitle">Inteligência Artificial & Machine Learning para Sustentação de TI</p>
+            </div>
+
+            <div class="login-academic-badge">
+                <span class="academic-highlight">🎓 FIAP 2026/1 — Enterprise Challenge</span>
+                <span>Turma: <strong>2TSCOA</strong> | Equipe: <strong>RHEAL</strong> | Locaweb AIOps</span>
+            </div>
+
+            <form class="login-form" id="loginForm">
+                <div class="login-field">
+                    <label for="loginEmail">E-mail Corporativo</label>
+                    <input type="email" id="loginEmail" class="login-input" value="sre.rheal@locaweb.com.br" placeholder="seu.email@locaweb.com.br" required autocomplete="username">
+                </div>
+                <div class="login-field">
+                    <label for="loginPassword">Senha de Acesso</label>
+                    <input type="password" id="loginPassword" class="login-input" value="••••••••••••" placeholder="Sua senha corporativa" required autocomplete="current-password">
+                </div>
+                <div class="login-field">
+                    <label for="loginRole">Perfil Operacional</label>
+                    <select id="loginRole" class="login-select">
+                        <option value="SRE" selected>Engenheiro de Confiabilidade (SRE) — NOC Tier 3</option>
+                        <option value="NOC">Incident Commander — Centro de Operações de Rede</option>
+                        <option value="Gestão">Gestor de Sustentação & Governança de TI</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="login-submit-btn" id="loginSubmitBtn">
+                    Acessar Plataforma AIOps →
+                </button>
+            </form>
+
+            <div class="login-divider">
+                <span>Acesso Rápido de Demonstração (Vídeo Pitch)</span>
+            </div>
+
+            <div class="quick-login-grid">
+                <button class="quick-login-btn sre" id="quickLoginSRE" type="button">
+                    <span class="ql-icon">⚡</span>
+                    <span class="ql-text">
+                        <strong>Arthur Thomazini</strong>
+                        <small>Engenheiro SRE (RHEAL)</small>
+                    </span>
+                </button>
+                <button class="quick-login-btn noc" id="quickLoginNOC" type="button">
+                    <span class="ql-icon">🛡️</span>
+                    <span class="ql-text">
+                        <strong>Luiz Phelipe Araujo</strong>
+                        <small>Coordenador de NOC (RHEAL)</small>
+                    </span>
+                </button>
+            </div>
+
+            <div class="login-footer-status">
+                <span class="live-dot"></span>
+                <span>Cluster AIOps Operacional · 4 Modelos de ML Ativos · 122k Registros</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Aplicação Principal ═══════════════════════════════════════════ -->
+    <div class="app-container" id="appContainer">
 
         <!-- ═══ Header ═══════════════════════════════════════════════ -->
         <header class="header" id="header">
             <div class="header-brand">
                 <button class="mobile-toggle" id="mobileToggle" aria-label="Abrir Chat">☰</button>
-                <div class="header-logo">🧠</div>
+                <div class="header-logo" title="Locaweb AIOps">
+                    <svg width="28" height="28" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+                        <rect width="56" height="56" rx="14" fill="url(#lwTopGrad)"/>
+                        <path d="M16 28C16 21.37 21.37 16 28 16C34.63 16 40 21.37 40 28C40 34.63 34.63 40 28 40C24.2 40 20.8 38.2 18.5 35.4" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round"/>
+                        <circle cx="28" cy="28" r="4.5" fill="#FFFFFF"/>
+                        <defs>
+                            <linearGradient id="lwTopGrad" x1="0" y1="0" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#FF2438"/>
+                                <stop offset="1" stop-color="#BE0010"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
                 <div>
                     <div class="header-title">AIOps Locaweb</div>
                     <div class="header-subtitle">Inteligência Preditiva para Operações de TI</div>
                 </div>
             </div>
+
+            <div class="header-center-actions">
+                <button class="header-action-btn theme-toggle-btn" id="btnToggleTheme" title="Alternar entre modo claro e modo escuro">
+                    <span id="themeIcon">☀️</span> <span id="themeText">Modo Claro</span>
+                </button>
+                <button class="header-action-btn" id="btnResetLayout" title="Restaurar organização original dos cards">
+                    ↺ Restaurar Layout
+                </button>
+            </div>
+
             <div class="header-status">
                 <div class="status-indicator">
                     <div class="status-dot" id="statusDot"></div>
                     <span id="statusText">Aguardando dados...</span>
                 </div>
-                <div class="status-indicator" style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;">
-                    <span id="modelInfo">—</span>
+                <div class="status-indicator model-tag" id="modelInfo">—</div>
+
+                <!-- Perfil do Operador Autenticado -->
+                <div class="header-user-profile" id="headerUserProfile">
+                    <div class="user-avatar" id="userAvatar">AT</div>
+                    <div class="user-details">
+                        <span class="user-name" id="userName">Arthur Thomazini</span>
+                        <span class="user-role" id="userRole">SRE · Equipe RHEAL</span>
+                    </div>
+                    <button class="logout-btn" id="logoutBtn" title="Encerrar sessão e voltar ao Login">⎋ Sair</button>
                 </div>
             </div>
         </header>
 
-        <!-- ═══ Sidebar (Chat) ═══════════════════════════════════════ -->
-        <aside class="sidebar" id="sidebar">
-            <div class="sidebar-header">
-                <h2>💬 AIOps Analyst</h2>
-            </div>
+        <!-- ═══ Layout Flex Principal: Sidebar (Chat) + Resizer + Main ═════ -->
+        <div class="workspace-layout" id="workspaceLayout">
 
-            <div class="chat-messages" id="chatMessages">
-                <div class="chat-message system">
-                    Bem-vindo ao AIOps Locaweb! Envie uma mensagem ou use os comandos rápidos abaixo.
+            <!-- ═══ Sidebar (Chat do Agente AIOps) ═══════════════════════ -->
+            <aside class="sidebar" id="sidebar">
+                <div class="sidebar-header">
+                    <div class="sidebar-title-box">
+                        <h2>💬 AIOps Analyst</h2>
+                        <span class="sidebar-badge">ReAct</span>
+                    </div>
+                    <div class="sidebar-actions">
+                        <button class="chat-tool-btn" id="expandChatBtn" title="Alternar visualização expandida (50% da tela)" aria-label="Expandir Chat">⤢</button>
+                        <button class="chat-tool-btn" id="fullscreenChatBtn" title="Modo Foco / Tela Cheia" aria-label="Chat Tela Cheia">🗖</button>
+                        <button class="chat-clear-btn" id="clearChatBtn" title="Limpar conversa" aria-label="Limpar chat">🗑️</button>
+                    </div>
                 </div>
-            </div>
 
-            <div class="quick-actions" id="quickActions">
-                <button class="quick-action-btn" data-msg="Carregue os dados e me dê um resumo geral">📊 Carregar Dados</button>
-                <button class="quick-action-btn" data-msg="Qual a previsão de volume para os próximos 7 dias?">🔮 Previsão D+7</button>
-                <button class="quick-action-btn" data-msg="Calcule os KPIs e me diga se estamos na meta">📈 KPIs</button>
-                <button class="quick-action-btn" data-msg="Detecte anomalias nos últimos 30 dias">🔍 Anomalias</button>
-                <button class="quick-action-btn" data-msg="Qual o risco de OLA para incidentes P2 agora?">⚠️ Risco OLA</button>
-                <button class="quick-action-btn" data-msg="Segmente os incidentes em clusters e explique cada grupo">📊 Clusters</button>
-            </div>
+                <div class="chat-messages" id="chatMessages">
+                    <div class="chat-message system">
+                        Bem-vindo ao AIOps Locaweb! Envie uma mensagem ou use os comandos rápidos abaixo.
+                    </div>
+                </div>
 
-            <div class="chat-input-area">
-                <div class="chat-input-wrapper">
-                    <textarea
-                        class="chat-input"
-                        id="chatInput"
-                        placeholder="Pergunte sobre incidentes, previsões, KPIs..."
-                        rows="1"
-                    ></textarea>
-                    <button class="chat-send-btn" id="sendBtn" aria-label="Enviar">
-                        ▶
+                <div class="quick-actions" id="quickActions">
+                    <button class="quick-action-btn" data-msg="Carregue os dados e me dê um resumo geral">📊 Carregar Dados</button>
+                    <button class="quick-action-btn" data-msg="Qual a previsão de volume para os próximos 7 dias?">🔮 Previsão D+7</button>
+                    <button class="quick-action-btn" data-msg="Calcule os KPIs e me diga se estamos na meta">📈 KPIs</button>
+                    <button class="quick-action-btn" data-msg="Detecte anomalias nos últimos 30 dias">🔍 Anomalias</button>
+                    <button class="quick-action-btn" data-msg="Qual o risco de OLA para incidentes P2 agora?">⚠️ Risco OLA</button>
+                    <button class="quick-action-btn" data-msg="Segmente os incidentes em clusters e explique cada grupo">📊 Clusters</button>
+                </div>
+
+                <div class="chat-input-area">
+                    <div class="chat-input-wrapper">
+                        <textarea
+                            class="chat-input"
+                            id="chatInput"
+                            placeholder="Pergunte sobre incidentes, previsões, KPIs..."
+                            rows="1"
+                        ></textarea>
+                        <button class="chat-send-btn" id="sendBtn" aria-label="Enviar">
+                            ▶
+                        </button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- ═══ Barra Divisória Redimensionável (Split Resizer) ═════ -->
+            <div class="sidebar-resizer" id="sidebarResizer" title="Arraste para ajustar a largura do chat"></div>
+
+            <!-- ═══ Main Content (Dashboard Dinâmico e Reordenável) ═══════ -->
+            <main class="main-content" id="mainContent">
+
+                <!-- Welcome Screen -->
+                <div class="welcome-screen" id="welcomeScreen">
+                    <h1 class="welcome-title">AIOps Intelligence</h1>
+                    <p class="welcome-subtitle">
+                        Agente conversacional com 4 modelos preditivos para análise
+                        de incidentes operacionais. Carregue os dados e explore insights
+                        com linguagem natural.
+                    </p>
+
+                    <button class="train-btn" id="trainBtn">
+                        ⚙️ Carregar dados e treinar modelos
                     </button>
-                </div>
-            </div>
-        </aside>
 
-        <!-- ═══ Main Content ═════════════════════════════════════════ -->
-        <main class="main-content" id="mainContent">
-
-            <!-- Welcome Screen -->
-            <div class="welcome-screen" id="welcomeScreen">
-                <h1 class="welcome-title">AIOps Intelligence</h1>
-                <p class="welcome-subtitle">
-                    Agente conversacional com 4 modelos preditivos para análise
-                    de incidentes operacionais. Carregue os dados e explore insights
-                    com linguagem natural.
-                </p>
-
-                <button class="train-btn" id="trainBtn">
-                    ⚙️ Carregar dados e treinar modelos
-                </button>
-
-                <div class="feature-cards">
-                    <div class="feature-card" data-msg="Preveja o volume de incidentes para os próximos 7 dias">
-                        <div class="feature-card-icon">🔮</div>
-                        <div class="feature-card-title">Previsão de Volume</div>
-                        <div class="feature-card-desc">Prophet + LightGBM prevêem incidentes D+1 e D+7 com intervalo de confiança</div>
-                    </div>
-                    <div class="feature-card" data-msg="Analise o risco de violação de OLA para incidentes críticos">
-                        <div class="feature-card-icon">⚠️</div>
-                        <div class="feature-card-title">Risco de OLA</div>
-                        <div class="feature-card-desc">LightGBM classifica o risco de violação com explicabilidade SHAP</div>
-                    </div>
-                    <div class="feature-card" data-msg="Detecte anomalias operacionais nos últimos 90 dias">
-                        <div class="feature-card-icon">🔍</div>
-                        <div class="feature-card-title">Detecção de Anomalias</div>
-                        <div class="feature-card-desc">Isolation Forest identifica picos, vales e padrões atípicos</div>
-                    </div>
-                    <div class="feature-card" data-msg="Segmente os incidentes em grupos comportamentais">
-                        <div class="feature-card-icon">📊</div>
-                        <div class="feature-card-title">Segmentação</div>
-                        <div class="feature-card-desc">K-Means + PCA agrupa incidentes similares com nomes descritivos</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Dashboard (hidden initially, shown after data load) -->
-            <div id="dashboard" style="display: none;">
-
-                <!-- Metric Cards Row -->
-                <div class="dashboard-grid" id="metricsGrid">
-                    <div class="metric-card purple" id="cardTotal">
-                        <div class="metric-icon">📋</div>
-                        <div class="metric-label">Total de Incidentes</div>
-                        <div class="metric-value" id="metricTotal">—</div>
-                        <div class="metric-change neutral" id="metricTotalChange">Carregue os dados</div>
-                    </div>
-                    <div class="metric-card green" id="cardKPI">
-                        <div class="metric-icon">🎯</div>
-                        <div class="metric-label">Atingimento KPI</div>
-                        <div class="metric-value" id="metricKPI">—</div>
-                        <div class="metric-change neutral" id="metricKPIChange">—</div>
-                    </div>
-                    <div class="metric-card orange" id="cardOLA">
-                        <div class="metric-icon">⏱️</div>
-                        <div class="metric-label">OLAs Violados</div>
-                        <div class="metric-value" id="metricOLA">—</div>
-                        <div class="metric-change neutral" id="metricOLAChange">—</div>
-                    </div>
-                    <div class="metric-card red" id="cardAnomalies">
-                        <div class="metric-icon">🔍</div>
-                        <div class="metric-label">Anomalias (30d)</div>
-                        <div class="metric-value" id="metricAnomalies">—</div>
-                        <div class="metric-change neutral" id="metricAnomaliesChange">—</div>
-                    </div>
-                </div>
-
-                <!-- Charts Row -->
-                <div class="dashboard-grid">
-                    <div class="chart-panel section-full" id="forecastPanel">
-                        <div class="chart-panel-header">
-                            <div class="chart-panel-title">📈 Previsão de Volume (D+7)</div>
-                            <div class="chart-panel-badge">Prophet + LightGBM</div>
+                    <div class="feature-cards">
+                        <div class="feature-card" data-msg="Preveja o volume de incidentes para os próximos 7 dias">
+                            <div class="feature-card-icon">🔮</div>
+                            <div class="feature-card-title">Previsão de Volume</div>
+                            <div class="feature-card-desc">Prophet + LightGBM prevêem incidentes D+1 a D+30 com intervalo de confiança</div>
                         </div>
-                        <div class="chart-container" id="forecastChart">
-                            <span class="loading-spinner"></span>
+                        <div class="feature-card" data-msg="Analise o risco de violação de OLA para incidentes críticos">
+                            <div class="feature-card-icon">⚠️</div>
+                            <div class="feature-card-title">Risco de OLA</div>
+                            <div class="feature-card-desc">LightGBM classifica o risco de violação com explicabilidade SHAP</div>
+                        </div>
+                        <div class="feature-card" data-msg="Detecte anomalias operacionais nos últimos 90 dias">
+                            <div class="feature-card-icon">🔍</div>
+                            <div class="feature-card-title">Detecção de Anomalias</div>
+                            <div class="feature-card-desc">Isolation Forest identifica picos, vales e padrões atípicos com timeline contínua</div>
+                        </div>
+                        <div class="feature-card" data-msg="Segmente os incidentes em grupos comportamentais">
+                            <div class="feature-card-icon">📊</div>
+                            <div class="feature-card-title">Segmentação</div>
+                            <div class="feature-card-desc">K-Means + PCA agrupa incidentes similares com nomes descritivos</div>
                         </div>
                     </div>
                 </div>
 
-                <div class="dashboard-grid">
-                    <div class="chart-panel" id="kpiPanel">
-                        <div class="chart-panel-header">
-                            <div class="chart-panel-title">🎯 KPIs por Prioridade</div>
-                            <div class="chart-panel-badge">SLA/OLA</div>
-                        </div>
-                        <div class="chart-container" id="kpiChart">
-                            <span class="loading-spinner"></span>
-                        </div>
-                    </div>
-                    <div class="chart-panel" id="anomalyPanel">
-                        <div class="chart-panel-header">
-                            <div class="chart-panel-title">🔍 Anomalias Detectadas</div>
-                            <div class="chart-panel-badge">Isolation Forest</div>
-                        </div>
-                        <div class="chart-container" id="anomalyChart">
-                            <span class="loading-spinner"></span>
-                        </div>
-                    </div>
-                </div>
+                <!-- Dashboard (hidden initially, shown after data load) -->
+                <div id="dashboard" style="display: none;">
 
-                <div class="dashboard-grid">
-                    <div class="chart-panel section-full" id="clusterPanel">
-                        <div class="chart-panel-header">
-                            <div class="chart-panel-title">📊 Segmentação de Incidentes</div>
-                            <div class="chart-panel-badge">K-Means + PCA</div>
+                    <!-- Metric Cards Row (Fixos no topo para rápida consulta) -->
+                    <div class="dashboard-grid" id="metricsGrid">
+                        <div class="metric-card purple" id="cardTotal">
+                            <div class="metric-icon">📋</div>
+                            <div class="metric-label">Total de Incidentes</div>
+                            <div class="metric-value" id="metricTotal">—</div>
+                            <div class="metric-change neutral" id="metricTotalChange">Carregue os dados</div>
                         </div>
-                        <div class="chart-container" id="clusterChart">
-                            <span class="loading-spinner"></span>
+                        <div class="metric-card green" id="cardKPI">
+                            <div class="metric-icon">🎯</div>
+                            <div class="metric-label">Atingimento KPI</div>
+                            <div class="metric-value" id="metricKPI">—</div>
+                            <div class="metric-change neutral" id="metricKPIChange">—</div>
+                        </div>
+                        <div class="metric-card orange" id="cardOLA">
+                            <div class="metric-icon">⏱️</div>
+                            <div class="metric-label">OLAs Violados</div>
+                            <div class="metric-value" id="metricOLA">—</div>
+                            <div class="metric-change neutral" id="metricOLAChange">—</div>
+                        </div>
+                        <div class="metric-card red" id="cardAnomalies">
+                            <div class="metric-icon">🔍</div>
+                            <div class="metric-label">Anomalias (30d)</div>
+                            <div class="metric-value" id="metricAnomalies">—</div>
+                            <div class="metric-change neutral" id="metricAnomaliesChange">—</div>
                         </div>
                     </div>
-                </div>
 
-            </div>
-        </main>
+                    <!-- ═══ Container de Painéis Reordenáveis (Drag & Drop) ═══ -->
+                    <div class="dashboard-panels-container" id="dashboardPanels">
+
+                        <!-- 1. Painel de Previsão de Volume -->
+                        <div class="chart-panel section-full movable-panel" id="forecastPanel" data-panel-id="forecastPanel">
+                            <div class="chart-panel-header">
+                                <div class="chart-panel-left">
+                                    <span class="drag-handle" title="Arraste para reposicionar este painel">⋮⋮</span>
+                                    <div class="chart-panel-title" id="forecastTitle">📈 Previsão de Volume (D+7)</div>
+                                    <div class="chart-panel-badge">Prophet + LightGBM</div>
+                                </div>
+                                <div class="chart-panel-actions">
+                                    <button class="tech-info-btn" data-chart="forecast" title="Ver detalhes matemáticos, modelos e parâmetros">ℹ️ Explicação Técnica</button>
+                                    <div class="view-mode-toggle" data-target="forecast">
+                                        <button class="mode-btn active" data-mode="interactive">⚡ Interativo</button>
+                                        <button class="mode-btn" data-mode="png">🖼️ HD PNG</button>
+                                    </div>
+                                    <div class="chip-group" id="forecastHorizonGroup">
+                                        <button class="chip-btn" data-horizon="1">D+1</button>
+                                        <button class="chip-btn" data-horizon="3">D+3</button>
+                                        <button class="chip-btn active" data-horizon="7">D+7</button>
+                                        <button class="chip-btn" data-horizon="14">D+14</button>
+                                        <button class="chip-btn" data-horizon="30">D+30</button>
+                                    </div>
+                                    <button class="zoom-btn" data-target="forecastChart" title="Expandir gráfico em alta resolução">🔍</button>
+                                </div>
+                            </div>
+                            <div class="chart-container-framed" id="forecastChart">
+                                <canvas id="forecastCanvas" class="interactive-chart-canvas"></canvas>
+                                <img id="forecastImg" class="static-chart-img" style="display: none;" alt="Gráfico de Previsão">
+                                <span class="loading-spinner" id="forecastSpinner"></span>
+                            </div>
+                        </div>
+
+                        <!-- 2. Linha Dupla: KPIs + Anomalias (Agrupamento Flexível) -->
+                        <div class="panels-duo-row movable-panel" id="kpiAnomalyRow" data-panel-id="kpiAnomalyRow">
+
+                            <!-- Painel de KPIs -->
+                            <div class="chart-panel duo-item" id="kpiPanel" data-panel-id="kpiPanel">
+                                <div class="chart-panel-header">
+                                    <div class="chart-panel-left">
+                                        <span class="drag-handle" title="Arraste este bloco">⋮⋮</span>
+                                        <div class="chart-panel-title">🎯 KPIs por Prioridade</div>
+                                        <div class="chart-panel-badge">SLA/OLA</div>
+                                    </div>
+                                    <div class="chart-panel-actions">
+                                        <button class="tech-info-btn" data-chart="kpi" title="Ver detalhes dos cálculos de SLA/KPI">ℹ️ Explicação Técnica</button>
+                                        <button class="zoom-btn" data-target="kpiChart" title="Expandir gráfico">🔍</button>
+                                    </div>
+                                </div>
+                                <div class="chart-container-framed" id="kpiChart">
+                                    <span class="loading-spinner"></span>
+                                </div>
+                            </div>
+
+                            <!-- Painel de Anomalias -->
+                            <div class="chart-panel duo-item" id="anomalyPanel" data-panel-id="anomalyPanel">
+                                <div class="chart-panel-header">
+                                    <div class="chart-panel-left">
+                                        <span class="drag-handle" title="Arraste este bloco">⋮⋮</span>
+                                        <div class="chart-panel-title">🔍 Anomalias Detectadas</div>
+                                        <div class="chart-panel-badge">Isolation Forest</div>
+                                    </div>
+                                    <div class="chart-panel-actions">
+                                        <button class="tech-info-btn" data-chart="anomalies" title="Ver detalhes do algoritmo Isolation Forest">ℹ️ Explicação Técnica</button>
+                                        <div class="view-mode-toggle" data-target="anomaly">
+                                            <button class="mode-btn active" data-mode="interactive">⚡ Interativo</button>
+                                            <button class="mode-btn" data-mode="png">🖼️ HD PNG</button>
+                                        </div>
+                                        <div class="chip-group" id="anomalyPeriodGroup">
+                                            <button class="chip-btn" data-period="15d">15d</button>
+                                            <button class="chip-btn active" data-period="30d">30d</button>
+                                            <button class="chip-btn" data-period="90d">90d</button>
+                                        </div>
+                                        <button class="zoom-btn" data-target="anomalyChart" title="Expandir gráfico">🔍</button>
+                                    </div>
+                                </div>
+                                <div class="chart-container-framed" id="anomalyChart">
+                                    <canvas id="anomalyCanvas" class="interactive-chart-canvas"></canvas>
+                                    <img id="anomalyImg" class="static-chart-img" style="display: none;" alt="Gráfico de Anomalias">
+                                    <span class="loading-spinner" id="anomalySpinner"></span>
+                                </div>
+                                <!-- Feed Interativo de Diagnóstico das Anomalias -->
+                                <div class="anomaly-feed-container" id="anomalyFeedContainer">
+                                    <div class="anomaly-feed-header">
+                                        <span class="anomaly-feed-title">⚡ Diagnóstico dos Dias Atípicos</span>
+                                        <span class="anomaly-feed-count" id="anomalyFeedCount">—</span>
+                                    </div>
+                                    <div class="anomaly-feed-list" id="anomalyFeedList">
+                                        <div class="feed-empty">Carregando diagnósticos operacionais...</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- 3. Simulador Interativo de Risco de OLA (Playground Machine Learning) -->
+                        <div class="interactive-panel section-full movable-panel" id="simulatorPanel" data-panel-id="simulatorPanel">
+                            <div class="interactive-panel-header">
+                                <div class="chart-panel-left">
+                                    <span class="drag-handle" title="Arraste para reposicionar este simulador">⋮⋮</span>
+                                    <div>
+                                        <div class="interactive-panel-title">⚡ Simulador Interativo de Risco de OLA (Machine Learning)</div>
+                                        <div class="interactive-panel-subtitle">Simule um incidente operacional em tempo real e veja a probabilidade de estouro calculada pelo LightGBM com explicabilidade SHAP</div>
+                                    </div>
+                                </div>
+                                <div class="interactive-header-actions">
+                                    <button class="tech-info-btn" data-chart="ola" title="Ver detalhes do modelo LightGBM e SHAP">ℹ️ Explicação Técnica</button>
+                                    <span class="interactive-badge">Predição em Tempo Real</span>
+                                </div>
+                            </div>
+                            <div class="simulator-body">
+                                <div class="simulator-controls">
+                                    <div class="control-group">
+                                        <label for="simPriority">Prioridade</label>
+                                        <select id="simPriority" class="sim-select">
+                                            <option value="1 - Crítica">1 - Crítica (Máx 4h)</option>
+                                            <option value="2 - Alta" selected>2 - Alta (Máx 4h)</option>
+                                            <option value="3 - Média">3 - Média (Máx 12h)</option>
+                                            <option value="4 - Baixa">4 - Baixa (Máx 24h)</option>
+                                        </select>
+                                    </div>
+                                    <div class="control-group">
+                                        <label for="simHour">Horário de Abertura</label>
+                                        <select id="simHour" class="sim-select">
+                                            <option value="10" selected>10:00 (Horário Comercial)</option>
+                                            <option value="14">14:00 (Pico Operacional)</option>
+                                            <option value="21">21:00 (Plantão Noturno)</option>
+                                            <option value="3">03:00 (Madrugada / Equipe Mínima)</option>
+                                        </select>
+                                    </div>
+                                    <div class="control-group">
+                                        <label for="simCategory">Canal / Categoria</label>
+                                        <select id="simCategory" class="sim-select">
+                                            <option value="Monitoramento">Alerta Automático (Monitoramento)</option>
+                                            <option value="Suporte Técnico">Abertura Manual (Suporte Técnico)</option>
+                                            <option value="Infraestrutura">Incidente de Infraestrutura</option>
+                                        </select>
+                                    </div>
+                                    <div class="control-group action-group">
+                                        <button class="sim-btn" id="btnSimulateRisk">Calcular Risco ⚡</button>
+                                    </div>
+                                </div>
+                                <div class="simulator-result" id="simulatorResult" style="display: none;">
+                                    <div class="sim-gauge-wrapper">
+                                        <div class="sim-gauge-circle" id="simGaugeCircle">
+                                            <span class="sim-gauge-pct" id="simGaugePct">0%</span>
+                                        </div>
+                                        <div class="sim-verdict" id="simVerdict">—</div>
+                                    </div>
+                                    <div class="sim-factors" id="simFactors">
+                                        <div class="sim-factors-title">Fatores de Maior Influência Detectados pelo Modelo:</div>
+                                        <ul class="sim-factors-list" id="simFactorsList"></ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 4. Painel de Segmentação de Incidentes (K-Means) -->
+                        <div class="chart-panel section-full movable-panel" id="clusterPanel" data-panel-id="clusterPanel">
+                            <div class="chart-panel-header">
+                                <div class="chart-panel-left">
+                                    <span class="drag-handle" title="Arraste para reposicionar este painel">⋮⋮</span>
+                                    <div class="chart-panel-title">📊 Segmentação de Incidentes</div>
+                                    <div class="chart-panel-badge">K-Means + PCA</div>
+                                </div>
+                                <div class="chart-panel-actions">
+                                    <button class="tech-info-btn" data-chart="clusters" title="Ver detalhes do K-Means e PCA">ℹ️ Explicação Técnica</button>
+                                    <button class="zoom-btn" data-target="clusterChart" title="Expandir gráfico">🔍</button>
+                                </div>
+                            </div>
+                            <div class="chart-container-framed" id="clusterChart">
+                                <span class="loading-spinner"></span>
+                            </div>
+                        </div>
+
+                    </div>
+                    <!-- Fim do container de painéis reordenáveis -->
+
+                </div>
+            </main>
+
+        </div>
 
     </div>
 
+    <!-- Modal de Zoom de Gráficos -->
+    <div class="modal-backdrop" id="chartModal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title" id="modalTitle">Visualização Detalhada do Gráfico</span>
+                <button class="modal-close-btn" id="modalCloseBtn" aria-label="Fechar">✕</button>
+            </div>
+            <div class="modal-body">
+                <img id="modalImg" src="" alt="Gráfico ampliado">
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Explicação Técnica dos Gráficos (Modelos, Fórmulas, Hiperparâmetros e Ações) -->
+    <div class="modal-backdrop" id="techInfoModal" style="display: none;">
+        <div class="modal-content tech-modal-card">
+            <div class="modal-header tech-modal-header">
+                <div class="tech-modal-title-box">
+                    <span class="tech-modal-icon" id="techModalIcon">📐</span>
+                    <div>
+                        <div class="tech-modal-title" id="techModalTitle">Explicação Técnica do Gráfico</div>
+                        <div class="tech-modal-subtitle" id="techModalSubtitle">Modelos matemáticos, hiperparâmetros e tomada de decisão operacional</div>
+                    </div>
+                </div>
+                <button class="modal-close-btn" id="techModalCloseBtn" aria-label="Fechar modal técnico">✕</button>
+            </div>
+            <div class="modal-body tech-modal-body" id="techModalBody">
+                <!-- Injetado dinamicamente pelo JavaScript -->
+            </div>
+            <div class="tech-modal-footer">
+                <button class="tech-ask-agent-btn" id="techAskAgentBtn">
+                    <span>🤖</span> Perguntar ao Agente AIOps sobre este Gráfico
+                </button>
+                <button class="tech-close-action-btn" id="techCloseActionBtn">Entendido / Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts da Aplicação -->
+    <script src="/static/interactive_charts.js"></script>
     <script src="/static/app.js"></script>
 </body>
 </html>
